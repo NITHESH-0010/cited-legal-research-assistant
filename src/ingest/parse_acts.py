@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -16,45 +17,26 @@ import pdfplumber
 CORPUS_DIR = Path("corpus")
 OUTPUT_PATH = Path("data/processed/sections.json")
 
-# Matches the start of a section line, e.g.:
-#   "1. Short title, extent..."
-#   "[3A. Electronic signature..."
-#   "23.Proceedings of Board..."
-#   "66A. [Punishment for sending offensive messages..."
 SECTION_START_RE = re.compile(r"^\[?(\d+[A-Z]*)\.\s*([A-Za-z\[].+)$")
-
-# Matches chapter headings, e.g. "CHAPTER 1", "CHAPTERVII", "[CHAPTER XII", "CHAPTER XIIA"
 CHAPTER_RE = re.compile(r"^\[?CHAPTER\s*([IVXLC\d]+[A-Z]?)\b(.*)$", re.IGNORECASE)
-
-# Matches Schedule headings at the end of an Act
 SCHEDULE_RE = re.compile(
     r"^\[?THE\s+(?:(FIRST|SECOND|THIRD|FOURTH)\s+)?SCHEDULE(?:\.\])?(.*)$",
     re.IGNORECASE,
 )
-
-# Matches dash separators between section title and body text
 TITLE_SPLIT_RE = re.compile(r"\.\s*(?:––|—|–|--|-)\s*")
+OMISSION_NOTE_RE = re.compile(r"((?:Omitted|Repealed)\s+by\s+.+)$", re.IGNORECASE | re.DOTALL)
 
-# Matches omission/repeal notes inside omitted sections/schedules
-OMISSION_NOTE_RE = re.compile(
-    r"((?:Omitted|Repealed)\s+by\s+.+)$",
-    re.IGNORECASE | re.DOTALL,
-)
-
-# Matches leaked amendment footnote lines in non-omitted sections
 FOOTNOTE_LINE_RE = re.compile(
     r"^(?:\d+\.|\*)?\s*(?:Ins\.|Subs\.|Omitted|Added|Inserted|Substituted|The words?|Clause)\b"
     r".*?\b(?:by\s+Act|by\s+s\.|ibid\.|w\.e\.f\.).*$",
     re.IGNORECASE,
 )
+FOOTNOTE_PATTERN_RE = re.compile(r"Ins\.\s*by|Subs\.\s*by|Omitted\s*by|w\.e\.f\.")
 
-# Matches external section references like "section 14 of the Telecom Regulatory Authority of India Act, 1997"
 EXTERNAL_REF_RE = re.compile(
     r"\bsections?\s+(\d+[A-Z]?(?:\s*(?:,|and|or)\s*\d+[A-Z]?)*)"
     r"\s+of\s+(?:the\s+)?([A-Z][A-Za-z0-9\s,\-()']*?\b(?:Act|Code)(?:\s*,\s*\d{4})?)",
 )
-
-# Matches all section references in legal prose
 CROSS_REF_BLOCK_RE = re.compile(
     r"\bsections?\s+(\d+[A-Z]?(?:\s*(?:,|and|or)\s*\d+[A-Z]?)*)",
     re.IGNORECASE,
@@ -62,29 +44,56 @@ CROSS_REF_BLOCK_RE = re.compile(
 SEC_NUM_TOKEN_RE = re.compile(r"\b\d+[A-Z]?\b")
 
 
-def _extract_body_lines(
+def _cluster_visual_lines(words: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    visual_lines: list[list[dict[str, Any]]] = []
+    for w in sorted(words, key=lambda x: (round(x["top"] / 3) * 3, x["x0"])):
+        if not visual_lines or abs(w["top"] - visual_lines[-1][0]["top"]) > 3.5:
+            visual_lines.append([w])
+        else:
+            visual_lines[-1].append(w)
+    return visual_lines
+
+
+def _join_line(vline: list[dict[str, Any]]) -> str:
+    ordered = sorted(vline, key=lambda x: x["x0"])
+    parts = [ordered[0]["text"]]
+    for prev, curr in zip(ordered, ordered[1:]):
+        gap = curr["x0"] - prev["x1"]
+        parts.append(("" if gap < 1.5 else " ") + curr["text"])
+    return "".join(parts).strip()
+
+
+def _group_footnote_entries(lines: list[str]) -> list[str]:
+    """Group wrapped bottom-of-page footnote lines into one string per footnote."""
+    entries: list[str] = []
+    for line in lines:
+        if re.match(r"^(?:\d+\.|\*)\s+", line):
+            entries.append(line)
+        elif entries:
+            entries[-1] = f"{entries[-1]} {line}"
+        else:
+            entries.append(line)
+    return [re.sub(r"\s+", " ", e).strip() for e in entries]
+
+
+def _extract_pages_data(
     pdf_path: Path,
     body_start_markers: tuple[str, ...],
     body_end_markers: tuple[str, ...],
-) -> list[str]:
-    """Extract clean body + schedule lines from a Bare Act PDF, skipping TOC,
-    headers, footers, watermarks, page numbers, and bottom-of-page footnotes.
-    """
-    lines: list[str] = []
+) -> list[dict[str, Any]]:
+    """Extract cleaned body lines, footnote entries, and word positions per page."""
+    pages_data: list[dict[str, Any]] = []
     in_body = False
 
     with pdfplumber.open(pdf_path) as pdf:
-        for page in pdf.pages:
+        for page_idx, page in enumerate(pdf.pages):
             raw_text = page.extract_text() or ""
-
             if not in_body:
                 if any(marker in raw_text for marker in body_start_markers):
                     in_body = True
                 else:
                     continue
 
-            # Remove "India Code" watermark (Helvetica), page numbers (Calibri),
-            # and footnote superscripts (< 7.8 pt) while keeping small-caps (>= 8 pt).
             clean_page = page.filter(
                 lambda obj: obj.get("object_type") != "char"
                 or (
@@ -93,31 +102,16 @@ def _extract_body_lines(
                     and "Calibri" not in obj.get("fontname", "")
                 )
             )
-
             words = clean_page.extract_words(extra_attrs=["size"])
             if not words:
                 continue
 
-            visual_lines: list[list[dict[str, Any]]] = []
-            for w in sorted(words, key=lambda x: (round(x["top"] / 3) * 3, x["x0"])):
-                if not visual_lines or abs(w["top"] - visual_lines[-1][0]["top"]) > 3.5:
-                    visual_lines.append([w])
-                else:
-                    visual_lines[-1].append(w)
+            visual_lines = _cluster_visual_lines(words)
 
-            def join_line(vline: list[dict[str, Any]]) -> str:
-                ordered = sorted(vline, key=lambda x: x["x0"])
-                parts = [ordered[0]["text"]]
-                for prev, curr in zip(ordered, ordered[1:]):
-                    gap = curr["x0"] - prev["x1"]
-                    parts.append(("" if gap < 1.5 else " ") + curr["text"])
-                return "".join(parts).strip()
-
-            # Detect bottom-of-page footnote block (<= 9.2 pt in lower half of page)
             footnote_start_idx = len(visual_lines)
             for idx, vline in enumerate(visual_lines):
                 avg_size = sum(w["size"] for w in vline) / len(vline)
-                text_line = join_line(vline)
+                text_line = _join_line(vline)
                 if (
                     vline[0]["top"] > 450
                     and avg_size <= 9.2
@@ -126,17 +120,42 @@ def _extract_body_lines(
                     footnote_start_idx = idx
                     break
 
+            body_lines: list[str] = []
+            body_vlines: list[list[dict[str, Any]]] = []
+            reached_end = False
             for vline in visual_lines[:footnote_start_idx]:
-                text_line = join_line(vline)
+                text_line = _join_line(vline)
                 if not text_line:
                     continue
                 if any(marker in text_line for marker in body_end_markers):
-                    return lines
+                    reached_end = True
+                    break
                 if re.fullmatch(r"\d{1,3}", text_line) or re.fullmatch(r"[_\-–—\s]+", text_line):
                     continue
-                lines.append(text_line)
+                body_lines.append(text_line)
+                body_vlines.append(vline)
 
-    return lines
+            raw_fn_lines: list[str] = []
+            if not reached_end:
+                for vline in visual_lines[footnote_start_idx:]:
+                    text_line = _join_line(vline)
+                    if not text_line or re.fullmatch(r"\d{1,3}", text_line):
+                        continue
+                    raw_fn_lines.append(text_line)
+
+            pages_data.append(
+                {
+                    "page_num": page_idx + 1,
+                    "raw_text": raw_text,
+                    "body_lines": body_lines,
+                    "body_vlines": body_vlines,
+                    "footnotes": _group_footnote_entries(raw_fn_lines),
+                }
+            )
+            if reached_end:
+                break
+
+    return pages_data
 
 
 def _section_sort_key(sec_num: str) -> tuple[int, str]:
@@ -147,7 +166,6 @@ def _section_sort_key(sec_num: str) -> tuple[int, str]:
 
 
 def _detect_status(title: str, raw_text: str, is_schedule: bool = False) -> tuple[str, str | None]:
-    """Detect section/schedule status and extract omission/repeal note if applicable."""
     head = f"{title} {raw_text[:300]}".lower()
     if re.search(r"\bomitted\s+by\b|\[\s*omitted\b", head):
         note_m = OMISSION_NOTE_RE.search(raw_text)
@@ -161,33 +179,20 @@ def _detect_status(title: str, raw_text: str, is_schedule: bool = False) -> tupl
 
 
 def _clean_text(raw: str) -> str:
-    """Clean legal text: fix line-wrap artifacts, strip amendment brackets around
-    section numbers/headings, normalize dashes, and collapse whitespace.
-    """
     txt = raw
-    # Fix line-wrap hyphenated dates like "26-5-\n2017" or "26-5- 2017"
     txt = re.sub(r"(\d)-\s+(\d)", r"\1-\2", txt)
-    # Fix line-wrap hyphenation between words like "e-\nauthentication"
     txt = re.sub(r"([A-Za-z])-\s*\n\s*([A-Za-z])", r"\1-\2", txt)
-    # Replace newlines with spaces and collapse whitespace
     txt = re.sub(r"\s+", " ", txt).strip()
-    # Strip leading "[" before section number (e.g. "[43A." -> "43A.")
     txt = re.sub(r"^\[(\d+[A-Z]*\.)", r"\1", txt)
-    # Strip amendment brackets around section headings (e.g. "53. [Filling up of vacancies.]" -> "53. Filling up of vacancies.")
     txt = re.sub(r"^(\d+[A-Z]*\.\s*)\[([^\]]+)\]", r"\1\2", txt)
-    # Normalize double en-dash / en-dash separators to em-dash
     txt = txt.replace("––", "—").replace("–", "—")
-    # Clean stray space before/after em-dash on section header
     txt = re.sub(r"\.\s*—\s*", ".—", txt, count=1)
     return txt.strip()
 
 
 def _clean_title(title: str, status: str) -> str:
-    """Return a clean section title without brackets or omission notes."""
     t = title.strip()
-    # Remove any trailing omission/repeal note
     t = re.sub(r"\s*(?:Omitted|Repealed)\s+by\s+.+$", "", t, flags=re.IGNORECASE).strip()
-    # Strip surrounding square brackets and trailing punctuation
     t = t.replace("[", "").replace("]", "").strip()
     t = re.sub(r"[.\-–—\s]+$", "", t).strip()
     if not t and status in ("omitted", "repealed"):
@@ -195,9 +200,8 @@ def _clean_title(title: str, status: str) -> str:
     return t
 
 
-def _extract_footnotes(lines: list[str], status: str) -> tuple[list[str], list[str]]:
-    """Separate leaked amendment footnotes from body lines for non-omitted sections."""
-    if status in ("omitted", "repealed", "struck-down"):
+def _extract_inline_footnotes(lines: list[str], status: str) -> tuple[list[str], list[str]]:
+    if status in ("omitted", "repealed"):
         return lines, []
     kept: list[str] = []
     footnotes: list[str] = []
@@ -214,16 +218,14 @@ def _extract_references(
     own_section: str,
     own_act_name: str,
 ) -> tuple[list[str], list[dict[str, str]]]:
-    """Extract same-Act cross_references and other-Act external_references."""
     external_refs: list[dict[str, str]] = []
     seen_ext: set[tuple[str, str]] = set()
     external_spans: list[tuple[int, int]] = []
-
     own_act_short = own_act_name.split(",")[0].lower()
 
-    # Handle "(2) The <Other Act> shall be amended ... section X ..." blocks (e.g. DPDP Sec 44(2))
     in_act_re = re.compile(
-        r"\(\d+\)\s+(?:In\s+)?(?:the\s+)?(?!(?:section|clause|sub-section)\b)([A-Z][A-Za-z0-9\s,\-()']*?\b(?:Act|Code)(?:\s*,\s*\d{4})?)"
+        r"\(\d+\)\s+(?:In\s+)?(?:the\s+)?(?!(?:section|clause|sub-section)\b)"
+        r"([A-Z][A-Za-z0-9\s,\-()']*?\b(?:Act|Code)(?:\s*,\s*\d{4})?)"
         r"\s*(?:\(\d+\s+of\s+\d{4}\))?\s*(?:,|shall\s+be\s+amended)[^—]*—(.+?)(?=\(\d+\)\s+[A-Z]|$)",
     )
     for block_m in in_act_re.finditer(clean_text):
@@ -242,7 +244,6 @@ def _extract_references(
         if any(s <= m.start() < e for s, e in external_spans):
             continue
         target_act = re.sub(r"\s+", " ", m.group(2)).strip(" ,.")
-        # "this Act" or the current Act itself is an internal reference
         if "this act" in target_act.lower() or own_act_short in target_act.lower():
             continue
         external_spans.append((m.start(), m.end()))
@@ -252,7 +253,6 @@ def _extract_references(
                 seen_ext.add(key)
                 external_refs.append({"act": target_act, "section": token})
 
-    # For cross_references, ignore spans already classified as external references
     cross_refs: set[str] = set()
     for m in CROSS_REF_BLOCK_RE.finditer(clean_text):
         if any(s <= m.start() < e for s, e in external_spans):
@@ -268,11 +268,87 @@ def _extract_references(
 
 
 def _split_title_and_body(first_line_rest: str) -> str:
-    """Extract the raw title portion from the first line of a section."""
     m = TITLE_SPLIT_RE.search(first_line_rest)
     if m:
         return first_line_rest[: m.start()].strip()
     return first_line_rest.strip()
+
+
+def _parse_schedule_table_rows(
+    vlines: list[list[dict[str, Any]]],
+    act_name: str,
+    sched_name: str,
+) -> tuple[list[dict[str, str]] | None, str | None]:
+    """Parse Schedule tables row-by-row using word x0 column clustering."""
+    if act_name.startswith("Digital Personal Data") and sched_name == "Schedule":
+        col_bounds = [("sl_no", 0, 115), ("breach", 115, 372), ("penalty", 372, 9999)]
+    elif act_name.startswith("Information Technology") and sched_name == "First Schedule":
+        col_bounds = [("sl_no", 0, 110), ("description", 110, 9999)]
+    elif act_name.startswith("Information Technology") and sched_name == "Second Schedule":
+        col_bounds = [("sl_no", 0, 125), ("description", 125, 358), ("procedure", 358, 9999)]
+    else:
+        return None, None
+
+    rows: list[dict[str, str]] = []
+    header_lines: list[str] = []
+    in_rows = False
+    current_row: dict[str, list[str]] | None = None
+
+    for vline in vlines:
+        line_text = _join_line(vline)
+        if not in_rows:
+            header_lines.append(line_text)
+            # Table rows start after the "(1) (2)" column-number line or "Sl. No." header
+            if re.match(r"^\[?1\.\s", line_text):
+                in_rows = True
+                header_lines.pop()
+            else:
+                continue
+
+        # Assign each word on this visual line to its column by x0
+        cols_on_line: dict[str, list[str]] = {name: [] for name, _, _ in col_bounds}
+        for w in sorted(vline, key=lambda x: x["x0"]):
+            for name, lo, hi in col_bounds:
+                if lo <= w["x0"] < hi:
+                    cols_on_line[name].append(w["text"])
+                    break
+
+        sl_text = " ".join(cols_on_line["sl_no"]).strip().lstrip("[")
+        if re.match(r"^\d+\.$", sl_text):
+            if current_row is not None:
+                rows.append({k: _clean_text(" ".join(v)) for k, v in current_row.items()})
+            current_row = {name: [] for name, _, _ in col_bounds}
+            current_row["sl_no"].append(sl_text.rstrip("."))
+            for name, _, _ in col_bounds[1:]:
+                current_row[name].extend(cols_on_line[name])
+        elif current_row is not None:
+            for name, _, _ in col_bounds:
+                current_row[name].extend(cols_on_line[name])
+
+    if current_row is not None:
+        rows.append({k: _clean_text(" ".join(v)) for k, v in current_row.items()})
+
+    if not rows:
+        return None, None
+
+    header_str = _clean_text(" ".join(header_lines))
+    if len(col_bounds) == 3 and "breach" in col_bounds[1][0]:
+        body = "\n".join(
+            f"Item {r['sl_no']} | Breach: {r['breach']} | Penalty: {r['penalty']}"
+            for r in rows
+        )
+    elif len(col_bounds) == 3:
+        body = "\n".join(
+            f"Item {r['sl_no']} | Description: {r['description']} | Procedure: {r['procedure']}"
+            for r in rows
+        )
+    else:
+        body = "\n".join(
+            f"Item {r['sl_no']} | Description: {r['description']}"
+            for r in rows
+        )
+
+    return rows, f"{header_str}\n{body}"
 
 
 def parse_act(
@@ -281,17 +357,25 @@ def parse_act(
     body_start_markers: tuple[str, ...],
     body_end_markers: tuple[str, ...],
 ) -> list[dict[str, Any]]:
-    """Parse a single Act PDF into a list of section and schedule dictionaries."""
-    lines = _extract_body_lines(pdf_path, body_start_markers, body_end_markers)
+    """Parse a single Act PDF into section and schedule chunks."""
+    pages_data = _extract_pages_data(pdf_path, body_start_markers, body_end_markers)
 
     chunks: list[dict[str, Any]] = []
     current_chapter = "PRELIMINARY"
     current_item: dict[str, Any] | None = None
     body_lines: list[str] = []
+    body_vlines: list[list[dict[str, Any]]] = []
+    active_pages: list[int] = []
     in_schedules = False
 
+    # Track chunks created per page so bottom-of-page footnotes attach accurately
+    chunks_by_page: dict[int, list[dict[str, Any]]] = {}
+    footnotes_by_page: dict[int, list[str]] = {
+        p["page_num"]: p["footnotes"] for p in pages_data if p["footnotes"]
+    }
+
     def flush_item() -> None:
-        nonlocal current_item, body_lines
+        nonlocal current_item, body_lines, body_vlines, active_pages
         if current_item is None:
             return
 
@@ -301,23 +385,32 @@ def parse_act(
             current_item["section_title"], raw_text, is_schedule=is_schedule
         )
 
-        # Judicial status override for IT Act Section 66A only
         judicial_note: str | None = None
+        annotation_source: str | None = None
         if (
             act_name == "Information Technology Act, 2000"
             and current_item["section_number"] == "66A"
         ):
-            status = "struck-down"
+            status = "omitted"
             judicial_note = (
                 "Struck down in its entirety by the Supreme Court in "
                 "Shreya Singhal v. Union of India (2015)"
             )
+            annotation_source = "external-not-in-corpus"
 
-        kept_lines, footnotes = _extract_footnotes(body_lines, status)
+        kept_lines, inline_footnotes = _extract_inline_footnotes(body_lines, status)
         cleaned_text = _clean_text("\n".join(kept_lines))
         cleaned_title = _clean_title(current_item["section_title"], status)
 
-        # For Schedules without an explicit title yet, use a clean default
+        rows: list[dict[str, str]] | None = None
+        if is_schedule and status == "schedule":
+            parsed_rows, rebuilt_text = _parse_schedule_table_rows(
+                body_vlines, act_name, current_item["section_number"]
+            )
+            if parsed_rows and rebuilt_text:
+                rows = parsed_rows
+                cleaned_text = rebuilt_text
+
         if is_schedule and not cleaned_title:
             cleaned_title = current_item["section_number"]
 
@@ -331,140 +424,252 @@ def parse_act(
         current_item["status"] = status
         current_item["status_note"] = status_note
         current_item["judicial_note"] = judicial_note
-        current_item["footnotes"] = footnotes
+        current_item["annotation_source"] = annotation_source
+        current_item["footnotes"] = inline_footnotes
+        if rows is not None:
+            current_item["rows"] = rows
         current_item["cross_references"] = cross_refs
         current_item["external_references"] = external_refs
         chunks.append(current_item)
 
+        for pno in set(active_pages):
+            chunks_by_page.setdefault(pno, []).append(current_item)
+
         current_item = None
         body_lines = []
+        body_vlines = []
+        active_pages = []
 
-    i = 0
-    while i < len(lines):
-        line = lines[i]
+    for pdata in pages_data:
+        pno = pdata["page_num"]
+        lines = pdata["body_lines"]
+        vlines = pdata["body_vlines"]
 
-        # Skip Act header preamble lines before Section 1
-        if current_item is None and not in_schedules and (
-            act_name.upper() in line.upper()
-            or line.startswith("ACT NO.")
-            or line.startswith("BE it enacted")
-            or line.startswith("An Act to")
-        ):
-            i += 1
-            continue
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            vline = vlines[i]
 
-        # Check for Schedule start (must come before section check)
-        sched_match = SCHEDULE_RE.match(line)
-        if sched_match:
-            flush_item()
-            in_schedules = True
-            ordinal = sched_match.group(1)
-            sched_name = f"{ordinal.capitalize()} Schedule" if ordinal else "Schedule"
+            if current_item is None and not in_schedules and (
+                act_name.upper() in line.upper()
+                or line.startswith("ACT NO.")
+                or line.startswith("BE it enacted")
+                or line.startswith("An Act to")
+            ):
+                i += 1
+                continue
 
-            # Look ahead for subtitle if not omitted
-            raw_title = sched_match.group(2).strip()
-            if not raw_title and i + 1 < len(lines):
-                # Skip "[See section ...]" line when picking schedule title
-                look = i + 1
-                if lines[look].startswith("[See ") and look + 1 < len(lines):
-                    look += 1
-                if not SCHEDULE_RE.match(lines[look]) and not re.match(r"^(?:Sl\.|1\.)", lines[look]):
-                    raw_title = lines[look].strip()
-            if not raw_title:
-                raw_title = sched_name
+            sched_match = SCHEDULE_RE.match(line)
+            if sched_match:
+                flush_item()
+                in_schedules = True
+                ordinal = sched_match.group(1)
+                sched_name = f"{ordinal.capitalize()} Schedule" if ordinal else "Schedule"
+                raw_title = sched_match.group(2).strip()
+                if not raw_title and i + 1 < len(lines):
+                    look = i + 1
+                    if lines[look].startswith("[See ") and look + 1 < len(lines):
+                        look += 1
+                    if not SCHEDULE_RE.match(lines[look]) and not re.match(r"^(?:Sl\.|1\.)", lines[look]):
+                        raw_title = lines[look].strip()
+                if not raw_title:
+                    raw_title = sched_name
 
-            current_item = {
-                "act_name": act_name,
-                "chapter": "SCHEDULES",
-                "section_number": sched_name,
-                "section_title": raw_title,
-                "_is_schedule": True,
-            }
-            body_lines = [line]
-            i += 1
-            continue
+                current_item = {
+                    "act_name": act_name,
+                    "chapter": "SCHEDULES",
+                    "section_number": sched_name,
+                    "section_title": raw_title,
+                    "_is_schedule": True,
+                }
+                body_lines = [line]
+                body_vlines = [vline]
+                active_pages = [pno]
+                i += 1
+                continue
 
-        # Inside Schedules, all lines belong to the current Schedule until the next Schedule
-        if in_schedules:
+            if in_schedules:
+                if current_item is not None:
+                    body_lines.append(line)
+                    body_vlines.append(vline)
+                    active_pages.append(pno)
+                i += 1
+                continue
+
+            chap_match = CHAPTER_RE.match(line)
+            if chap_match and len(line) < 40:
+                chap_num = chap_match.group(1)
+                if chap_num == "1":
+                    chap_num = "I"
+                chap_title = ""
+                if i + 1 < len(lines) and not SECTION_START_RE.match(lines[i + 1]):
+                    chap_title = lines[i + 1].replace("[", "").replace("]", "").strip()
+                    i += 1
+                current_chapter = f"CHAPTER {chap_num}: {chap_title}".strip(": ")
+                i += 1
+                continue
+
+            sec_match = SECTION_START_RE.match(line)
+            if sec_match:
+                flush_item()
+                sec_num = sec_match.group(1)
+                rest = sec_match.group(2)
+                raw_title = _split_title_and_body(rest)
+                current_item = {
+                    "act_name": act_name,
+                    "chapter": current_chapter,
+                    "section_number": sec_num,
+                    "section_title": raw_title,
+                    "_is_schedule": False,
+                }
+                body_lines = [line]
+                body_vlines = [vline]
+                active_pages = [pno]
+                i += 1
+                continue
+
             if current_item is not None:
                 body_lines.append(line)
+                body_vlines.append(vline)
+                active_pages.append(pno)
+
             i += 1
-            continue
-
-        # Check for Chapter heading
-        chap_match = CHAPTER_RE.match(line)
-        if chap_match and len(line) < 40:
-            chap_num = chap_match.group(1)
-            if chap_num == "1":
-                chap_num = "I"
-            chap_title = ""
-            if i + 1 < len(lines) and not SECTION_START_RE.match(lines[i + 1]):
-                chap_title = lines[i + 1].replace("[", "").replace("]", "").strip()
-                i += 1
-            current_chapter = f"CHAPTER {chap_num}: {chap_title}".strip(": ")
-            i += 1
-            continue
-
-        # Check for Section start
-        sec_match = SECTION_START_RE.match(line)
-        if sec_match:
-            flush_item()
-            sec_num = sec_match.group(1)
-            rest = sec_match.group(2)
-            raw_title = _split_title_and_body(rest)
-            current_item = {
-                "act_name": act_name,
-                "chapter": current_chapter,
-                "section_number": sec_num,
-                "section_title": raw_title,
-                "_is_schedule": False,
-            }
-            body_lines = [line]
-            i += 1
-            continue
-
-        if current_item is not None:
-            body_lines.append(line)
-
-        i += 1
 
     flush_item()
+
+    # Attach each page's bottom footnotes to the matching chunk on that page
+    for pno, fn_list in footnotes_by_page.items():
+        page_chunks = chunks_by_page.get(pno, [])
+        if not page_chunks:
+            continue
+        for fn in fn_list:
+            # Default to the last chunk on the page if no specific match is found
+            target = page_chunks[-1]
+            # Try matching footnote text against chunk's bracketed edits or title
+            m_quoted = re.search(r"“([^”]{3,40})”", fn)
+            if m_quoted:
+                term = m_quoted.group(1)
+                for c in page_chunks:
+                    if term in c["text_raw"]:
+                        target = c
+                        break
+            if fn not in target["footnotes"]:
+                target["footnotes"].append(fn)
+
     return chunks
 
 
+def _tokenize_words(text: str) -> Counter[str]:
+    """Normalize punctuation/brackets/hyphen-wraps and return word frequency Counter."""
+    t = text.replace("[", " ").replace("]", " ")
+    t = re.sub(r"(\d)-\s+(\d)", r"\1-\2", t)
+    t = re.sub(r"([A-Za-z])-\s*\n\s*([A-Za-z])", r"\1-\2", t)
+    t = t.replace("––", " ").replace("–", " ").replace("—", " ")
+    return Counter(re.findall(r"[A-Za-z0-9]+", t.lower()))
+
+
+def check_word_loss(sections: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Compare words of text_raw vs text for every chunk, returning any with lost words."""
+    losses: list[dict[str, Any]] = []
+    for s in sections:
+        raw_words = _tokenize_words(s["text_raw"])
+        clean_words = _tokenize_words(s["text"])
+        # Ignore words that were intentionally moved into footnotes from text_raw
+        # (page-bottom footnotes were extracted separately and are not in text_raw)
+        diff = raw_words - clean_words
+        if diff:
+            losses.append(
+                {
+                    "act_name": s["act_name"],
+                    "section_number": s["section_number"],
+                    "lost_words": dict(diff),
+                }
+            )
+    return losses
+
+
+def report_footnotes(sections: list[dict[str, Any]]) -> None:
+    """Audit amendment-footnote patterns across both PDFs vs chunks."""
+    print("\n=== FOOTNOTE AUDIT ===")
+    for pdf_name, act_name in [
+        ("IT ACT 21.pdf", "Information Technology Act, 2000"),
+        ("DPDP ACT 22.pdf", "Digital Personal Data Protection Act, 2023"),
+    ]:
+        total_pdf_hits = 0
+        body_pdf_hits = 0
+        in_body = False
+        start_marker = (
+            "An Act to provide legal recognition"
+            if "IT ACT" in pdf_name
+            else "BE it enacted by Parliament"
+        )
+        with pdfplumber.open(CORPUS_DIR / pdf_name) as pdf:
+            for page in pdf.pages:
+                txt = page.extract_text() or ""
+                if not in_body and start_marker in txt:
+                    in_body = True
+                for line in txt.splitlines():
+                    if "STATEMENT OF OBJECTS AND REASONS" in line:
+                        in_body = False
+                    if FOOTNOTE_PATTERN_RE.search(line):
+                        total_pdf_hits += 1
+                        if in_body:
+                            body_pdf_hits += 1
+
+        act_chunks = [s for s in sections if s["act_name"] == act_name]
+        in_footnotes_field = sum(
+            1 for c in act_chunks for fn in c["footnotes"] if FOOTNOTE_PATTERN_RE.search(fn)
+        )
+        in_text_field = sum(
+            1 for c in act_chunks if FOOTNOTE_PATTERN_RE.search(c["text"])
+        )
+        print(
+            f"  {act_name}:\n"
+            f"    PDF raw lines matching footnote pattern: {total_pdf_hits} total ({body_pdf_hits} in body+schedules)\n"
+            f"    Entries in chunk.footnotes: {in_footnotes_field}\n"
+            f"    Chunks with pattern in chunk.text (omitted sections/schedules): {in_text_field}"
+        )
+
+    print("\n  Sample chunks with non-empty footnotes (3 examples, incl. IT Act 43A):")
+    examples: list[dict[str, Any]] = []
+    for c in sections:
+        if c["act_name"].startswith("Information Technology") and c["section_number"] == "43A" and c["footnotes"]:
+            examples.append(c)
+            break
+    for c in sections:
+        if c["footnotes"] and c not in examples:
+            examples.append(c)
+        if len(examples) >= 3:
+            break
+    for ex in examples:
+        print(f"    {ex['act_name']} Sec {ex['section_number']} ({len(ex['footnotes'])} footnotes): {ex['footnotes'][:3]}")
+
+
 def verify_sections(sections: list[dict[str, Any]]) -> None:
-    """Run extended Day 1 verification checks and print summary statistics."""
+    """Run extended Day 1 verification checks."""
     by_act: dict[str, list[dict[str, Any]]] = {}
     for sec in sections:
         by_act.setdefault(sec["act_name"], []).append(sec)
 
     print("=== 1. SECTION COUNTS PER ACT (BY STATUS) ===")
     for act, secs in by_act.items():
-        counts = {"in-force": 0, "omitted": 0, "struck-down": 0, "schedule": 0}
+        counts = {"in-force": 0, "omitted": 0, "schedule": 0}
         for s in secs:
             counts[s["status"]] = counts.get(s["status"], 0) + 1
         print(f"  {act}: {len(secs)} total -> {counts}")
     print(f"  GRAND TOTAL: {len(sections)} chunks\n")
 
-    print("=== 2. OMITTED & STRUCK-DOWN SECTIONS (IT ACT) ===")
-    it_secs = by_act.get("Information Technology Act, 2000", [])
-    omitted_it = [s["section_number"] for s in it_secs if s["status"] == "omitted"]
-    struck_it = [s["section_number"] for s in it_secs if s["status"] == "struck-down"]
-    print(f"  Omitted ({len(omitted_it)}): {omitted_it}")
-    print(f"  Struck-down ({len(struck_it)}): {struck_it}\n")
-
-    print("=== 3. SPECIFIC CHUNK INSPECTIONS ===")
     def find_chunk(act_prefix: str, sec_num: str) -> dict[str, Any] | None:
         for s in sections:
             if s["act_name"].startswith(act_prefix) and s["section_number"] == sec_num:
                 return s
         return None
 
+    print("=== 2. SPECIFIC CHUNK INSPECTIONS ===")
     for label, chunk, limit in [
-        ("IT Act Sec 66A (FULL)", find_chunk("Information Technology", "66A"), None),
-        ("IT Act Sec 2 (FIRST 600 CHARS)", find_chunk("Information Technology", "2"), 600),
-        ("DPDP Act Sec 33 (FULL)", find_chunk("Digital Personal Data", "33"), None),
         ("DPDP Act Schedule (FULL)", find_chunk("Digital Personal Data", "Schedule"), None),
+        ("IT Act First Schedule (FIRST 1500 CHARS)", find_chunk("Information Technology", "First Schedule"), 1500),
+        ("IT Act Sec 66A (FULL)", find_chunk("Information Technology", "66A"), None),
     ]:
         print(f"\n--- {label} ---")
         if chunk is None:
@@ -476,24 +681,21 @@ def verify_sections(sections: list[dict[str, Any]]) -> None:
             display["text_raw"] = f"<{len(display['text_raw'])} chars>"
         print(json.dumps(display, indent=2, ensure_ascii=False))
 
-    print("\n=== 4. TOP 5 LONGEST CHUNKS PER ACT ===")
-    for act, secs in by_act.items():
-        print(f"  {act}:")
-        top5 = sorted(secs, key=lambda s: len(s["text"]), reverse=True)[:5]
-        for s in top5:
-            print(f"    Sec {s['section_number']} ({s['section_title'][:45]}): {len(s['text'])} chars")
+    dpdp_44 = find_chunk("Digital Personal Data", "44")
+    if dpdp_44:
+        print("\n--- DPDP Sec 44 References ---")
+        print("  cross_references:", dpdp_44["cross_references"])
+        print("  external_references:", dpdp_44["external_references"])
 
-    print("\n=== 5. FOOTNOTE LEAKAGE CHECK ('Ins. by' / 'Subs. by' IN text) ===")
-    leaked = [
-        (s["act_name"], s["section_number"])
-        for s in sections
-        if "Ins. by" in s["text"] or "Subs. by" in s["text"]
-    ]
-    print(f"  Chunks with 'Ins. by' or 'Subs. by' in text: {len(leaked)}")
-    if leaked:
-        print(f"    {leaked}")
+    print("\n=== 3. WORD-LOSS REPORT (text_raw vs text) ===")
+    losses = check_word_loss(sections)
+    print(f"  Chunks with lost words: {len(losses)}")
+    for item in losses:
+        print(f"    {item}")
 
-    print("\n=== 6. DUPLICATE CHECK (act_name, section_number) ===")
+    report_footnotes(sections)
+
+    print("\n=== 4. DUPLICATE CHECK (act_name, section_number) ===")
     seen: set[tuple[str, str]] = set()
     dups: list[tuple[str, str]] = []
     for s in sections:
@@ -503,7 +705,7 @@ def verify_sections(sections: list[dict[str, Any]]) -> None:
         seen.add(key)
     print(f"  Duplicates found: {len(dups)} {dups if dups else ''}")
 
-    print("\n=== 7. EMPTY / MISSING / SUSPICIOUSLY SHORT SECTIONS (< 60 chars) ===")
+    print("\n=== 5. EMPTY / MISSING / SUSPICIOUSLY SHORT SECTIONS (< 60 chars) ===")
     issues = 0
     for s in sections:
         if not s["section_number"] or not s["text"].strip():
@@ -518,7 +720,7 @@ def verify_sections(sections: list[dict[str, Any]]) -> None:
     if issues == 0:
         print("  None found.")
 
-    print("\n=== 8. SEQUENCE GAP CHECK ===")
+    print("\n=== 6. SEQUENCE GAP CHECK ===")
     for act, secs in by_act.items():
         num_secs = [s for s in secs if re.match(r"^\d+[A-Z]*$", s["section_number"])]
         base_nums = sorted(

@@ -4,3 +4,4 @@ sentence-transformers
 rank-bm25
 python-dotenv
 streamlit
+pytest
