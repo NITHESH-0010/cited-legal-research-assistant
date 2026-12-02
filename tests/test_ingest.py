@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from src.ingest.parse_acts import audit_footnotes, check_word_loss
 
 SECTIONS_PATH = Path("data/processed/sections.json")
@@ -96,6 +98,7 @@ def test_dpdp_sec_44_external_references():
     )
 
 
+@pytest.mark.slow
 def test_footnote_audit_zero_unaccounted():
     sections = _load_sections()
     audit = audit_footnotes(sections)

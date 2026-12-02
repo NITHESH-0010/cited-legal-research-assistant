@@ -78,3 +78,15 @@ instead of guessing.
 6. Keep code simple, commented, and runnable. Include how to run it.
 7. Never invent legal text. All legal content must come from the PDFs.
 8. Commit to git at the end of each day's work with a clear message.
+9. Git automation (MANDATORY): after every completed task, update
+   PROGRESS.md first, then run: git add -A, git status (check that no
+   .env, keys, .venv or secrets are staged), git commit with a clear
+   message "Day N: <what changed>", then git push origin main. Show me
+   the commit hash and the push result. Never force push. Never
+   rewrite history. Never commit .env or API keys. If a push fails,
+   record it under Open issues in PROGRESS.md and tell me.
+10. Daily report: at the end of each day's work, create or update
+    DAYN_REPORT.md (N = day number) in plain English, using only real
+    results. Update the README status section. Commit and push.
+11. Finish every task reply with git status and git log -1 --oneline.
+    Never leave unpushed work.

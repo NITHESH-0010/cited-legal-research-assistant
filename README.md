@@ -1,5 +1,7 @@
 # Cited Legal Research Assistant (IT Act 2000 + DPDP Act 2023)
 
+**Repository:** https://github.com/NITHESH-0010/cited-legal-research-assistant
+
 A cited legal research assistant that answers plain-English questions over two Indian laws:
 - **Information Technology Act, 2000** (as amended)
 - **Digital Personal Data Protection Act, 2023**
@@ -9,7 +11,10 @@ Every claim is backed by an exact section citation and quoted text from the sour
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
 ## Current Status
-- **Day 1 Complete (Day 2 not started):** Project scaffolded; both Acts parsed into 174 verified section/schedule chunks in `data/processed/sections.json` with 7/7 `pytest` checks passing. See `DAY1_REPORT.md` for details.
+- **Day 1 Complete and Verified (Day 2 not started):** Project scaffolded; both Acts parsed into 174 verified section/schedule chunks in `data/processed/sections.json` with full-field regression diff and 7/7 `pytest` checks passing.
+
+## Daily Reports
+- [DAY1_REPORT.md](DAY1_REPORT.md) — Day 1 scaffold, PDF ingestion, schedule table extraction, verification, and test results.
 
 ## Setup
 
@@ -42,6 +47,11 @@ python -m src.ingest.parse_acts
 ```
 
 ### Run Tests
+Fast suite (default, skips slow PDF re-scan):
 ```bash
 python -m pytest -v
+```
+Full suite (includes `@pytest.mark.slow` footnote audit):
+```bash
+python -m pytest -m "slow or not slow" -v
 ```

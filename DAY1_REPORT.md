@@ -1,7 +1,7 @@
 # Day 1 Report — Cited Legal Research Assistant (IT Act 2000 + DPDP Act 2023)
 
 ## 1. Objective of Day 1
-Set up the project repository, folder structure, and dependencies, and build a verified ingestion pipeline that parses both source PDFs (`corpus/IT ACT 21.pdf` and `corpus/DPDP ACT 22.pdf`) into clean, section-level and schedule-level JSON chunks in `data/processed/sections.json` without inventing or losing any legal text.
+Set up the project repository ([GitHub](https://github.com/NITHESH-0010/cited-legal-research-assistant)), folder structure, and dependencies, and build a verified ingestion pipeline that parses both source PDFs (`corpus/IT ACT 21.pdf` and `corpus/DPDP ACT 22.pdf`) into clean, section-level and schedule-level JSON chunks in `data/processed/sections.json` without inventing or losing any legal text.
 
 ## 2. What Was Built
 - `requirements.txt` — Python dependencies (`pdfplumber`, `chromadb`, `sentence-transformers`, `rank-bm25`, `python-dotenv`, `streamlit`, `pytest`).
@@ -31,6 +31,8 @@ Set up the project repository, folder structure, and dependencies, and build a v
 | Digital Personal Data Protection Act, 2023 | 44 | 1 | 45 | 44 | 0 | 1 |
 | **Total** | **169** | **5** | **174** | **153** | **18** | **3** |
 
+*Note:* The IT Act's 18 `omitted` chunks include the **Third Schedule** and **Fourth Schedule**, which are marked omitted in the PDF.
+
 ## 5. Problems Found and How Each Was Fixed
 - **Schedule tables losing/interleaving words:** `pdfplumber`'s `extract_tables()` returned 0 tables for the DPDP Schedule (no grid lines) and only partial fragments for IT Schedules. Fixed by clustering words by `x0` column coordinates into structured `rows` and rebuilding `text` row-by-row.
 - **Cross-Act references leaking into `cross_references`:** Amending clauses like DPDP Sec 44(2) ("The Information Technology Act, 2000 ... section 43A shall be omitted") were initially misclassified as same-Act references, and sub-sections (1) and (3) (TRAI Act s. 14, RTI Act s. 8(1)(j)) were missed due to a greedy regex. Fixed by handling both inline (`section X of <Act>`) and block-level amending patterns, normalizing Act names, and capturing sub-clauses.
@@ -40,14 +42,21 @@ Set up the project repository, folder structure, and dependencies, and build a v
 - **Section 66A status decision:** Initially tagged as `"struck-down"`, which conflicted with the PDF's own text ("Omitted by the Jan Vishwas (Amendment of Provisions) Act, 2023 ... w.e.f. 30-11-2023"). Changed `status` back to `"omitted"` to match the PDF, while keeping `judicial_note` tagged with `annotation_source: "external-not-in-corpus"`.
 
 ## 6. Quality Checks and Test Results
-- **Automated `pytest` suite (`7 passed in 45.92s`):**
+- **Fast vs. Full `pytest` setup (`pytest.ini`):** `test_footnote_audit_zero_unaccounted` is marked `@pytest.mark.slow` because it re-reads both PDFs. Default `pytest` runs `-m "not slow"` (`6 passed, 1 deselected in 0.26s`); full `pytest -m "slow or not slow"` runs all 7 tests (`7 passed`).
   1. `test_section_and_schedule_counts` — verifies 44 + 1 DPDP chunks and 125 + 4 IT Act chunks.
   2. `test_no_duplicates_and_no_empty_text` — verifies 0 duplicate `(act_name, section_number)` pairs and no empty `text`.
   3. `test_it_act_66a_status_and_annotation` — verifies `status == "omitted"`, `judicial_note` present, and `annotation_source == "external-not-in-corpus"`.
   4. `test_dpdp_schedule_rows` — verifies 7 structured rows and exact penalty amounts in rows 1, 2, 5, and 7.
   5. `test_no_word_loss` — verifies 0 chunks lose any words between `text_raw` and `text`.
   6. `test_dpdp_sec_44_external_references` — verifies `cross_references == []` and `external_references` includes TRAI Act s. 14, RTI Act s. 8(1)(j), and IT Act s. 43A.
-  7. `test_footnote_audit_zero_unaccounted` — verifies 0 unaccounted footnote lines across both PDFs.
+  7. `test_footnote_audit_zero_unaccounted` (`slow`) — verifies 0 unaccounted footnote lines across both PDFs.
+- **Full-field regression diff vs. commit `e91b10e` (all 12 fields across 174 chunks):**
+  - `chapter`: 4 chunks (DPDP Sec 29–32: `ALTERNATEDISPUTE` -> `ALTERNATE DISPUTE`, small-caps fix).
+  - `footnotes`: 2 chunks (IT Act Sec 3A: `“D ”` -> `“DIGITAL SIGNATURE”`; Sec 43: `“P ”` -> `“PENALTIES AND ADJUDICATION”`, small-caps fix).
+  - `text` & `rows`: 2 chunks each (IT Act First & Second Schedules: stray bracket strip + `omitted: true` on `[***]`).
+  - `external_references`: 1 chunk (DPDP Sec 44: added TRAI s. 14, RTI s. 8(1)(j), IT s. 87(2)(ob), stripped `"The "`).
+  - All other fields (`section_title`, `text_raw`, `status`, `status_note`, `judicial_note`, `annotation_source`, `cross_references`): `0` changes; `0` unexplained changes; `0` truncated 1–2 char quotes in footnotes.
+- **Bracket audit:** In cleaned `text`, brackets remain in `4` IT Act schedule chunks, `0` omitted chunks, and `61` other IT Act chunks (publisher editorial markers for inserted/substituted text, e.g. `[electronic signature]`), plus `1` DPDP schedule chunk (`[See section 33 (1)]`). Retained as-is to preserve exact PDF wording.
 - **Word-loss audit:** `0` chunks with lost words across all 174 chunks.
 - **Footnote reconciliation:** IT Act has `142` body+schedule lines matching footnote patterns (`120` in `chunk.footnotes`, `22` in `chunk.text` of omitted/schedule chunks, `0` unaccounted). DPDP Act has `0` footnote lines (`0` unaccounted).
 
@@ -69,8 +78,11 @@ Set up the project repository, folder structure, and dependencies, and build a v
 # Run PDF ingestion and verification
 python -m src.ingest.parse_acts
 
-# Run automated tests
+# Run fast tests (default, skips PDF re-scan)
 python -m pytest -v
+
+# Run full test suite including slow PDF footnote audit
+python -m pytest -m "slow or not slow" -v
 ```
 
 ## 10. Plan for Day 2
