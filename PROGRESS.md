@@ -1,36 +1,37 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 3 code complete, mock-tested only; live smoke failed on `gemini-2.5-flash` 404
-- **Last commit:** `a241017` (2026-12-02 16:06:53 +0530)
+- **Status:** Day 3 complete and live-verified (`gemini / gemini-3.5-flash-lite`), Day 4 not started
+- **Last commit:** `3a07709` (2026-12-02 16:36:50 +0530)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
-  - Day 3 (Run B): LLM wrapper, rewrite, `amended_by`, validator, `LLM_ERROR` + key scrubbing, `ask.py` -> `DAY3_REPORT.md`
+  - Day 3: LLM wrapper, rewrite, `amended_by`, validator, `ask.py`, live smoke (`12/12` pass, `0` invalid citations) -> `DAY3_REPORT.md`
 - **Key numbers:**
-  - Tests: `28 passed, 2 deselected in 0.62s` (fast `pytest -v`), `30 passed in 25.17s` (full)
+  - Tests: `28 passed, 2 deselected in 0.58s` (fast `pytest -v`), `30 passed in 25.17s` (full)
+  - Live smoke (`gemini-3.5-flash-lite`, `n=8+4`): `6/6` live `VERIFIED` (`18/18` valid quotes), `2/2` `HARD` `REFUSAL`, `4/4` extra pass
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
   - Paraphrase eval (`n=12`): `hit@5 = 91.7%`, `recall@5 = 48.5%`, `recall@5+related = 58.9%`
   - Gate (`src/retrieval/config.py`): `HARD_LOW < 0.53` (or out-of-corpus Act), `SOFT_LOW < 0.70` or `overlap < 0.35`
 - **Public interfaces for Day 4:**
   - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`) -> `VERIFIED`/`REFUSAL`/`UNVERIFIED`/`LLM_ERROR`
-  - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm`
+  - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm [--show-answers] [--extra]`
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
-- **Open issues:** `gemini-2.5-flash` returns 404 (`models/gemini-3.5-flash-lite` suggested); IT Sec 43A vs DPDP Sec 44(2)(a) commencement not in corpus
-- **Next action:** Update `LLM_MODEL` in `.env` and re-run `scripts/smoke_llm.py`, then begin Day 4 Streamlit UI
+- **Open issues:** IT Sec 43A vs DPDP Sec 44(2)(a) commencement not in corpus (correctly caveated by LLM)
+- **Next action:** Day 4 Streamlit UI, refusal handling, and disclaimer
 
 ## Current status
-- Day: 3 (code complete, mock-tested only; live smoke test pending)
-- Last updated: 2026-12-02 16:07 IST
-- Overall: Day 3 Run A fixes complete (cache hygiene, VERIFIED/REFUSAL/UNVERIFIED labels, scripted mock, 13 split tests, 28/28 pytest passing); live smoke test pending
-- Next action: Live smoke test with configured provider, then Day 4 Streamlit UI
+- Day: 3 complete and live-verified, Day 4 not started
+- Last updated: 2026-12-02 16:44 IST
+- Overall: Day 3 complete (live smoke passed 12/12 with gemini/gemini-3.5-flash-lite, 0 retries, 0 invalid citations; 30/30 pytest passing)
+- Next action: Day 4 Streamlit UI, refusal handling, and disclaimer
 
 ## Day tracker
 | Day | Date | Goal | Status |
 |-----|------|------|--------|
 | 1 | Wed 2 Dec | Scaffold + ingestion | Complete |
 | 2 | Thu 3 Dec | Hybrid retrieval | Complete |
-| 3 | Fri 4 Dec | Generation + citation validator | In progress (mock-tested only; live smoke pending) |
+| 3 | Fri 4 Dec | Generation + citation validator | Complete |
 | 4 | Sat 5 Dec | UI + refusals | Not started |
 | 5 | Sun 6 Dec | Evaluation + fixes | Not started |
 | Buffer | 7-8 Dec | Polish + final push | Not started |
@@ -69,6 +70,7 @@
 | 2026-12-02 15:57 IST | Day 3: built LLMClient (mock/gemini/anthropic/openai + cache), amended_by map, query rewriting (RRF), context builder, cited answer generator, citation validator (retry-once-then-refuse), ask.py CLI, smoke_llm.py, 6 fast tests (21/21 passed), DAY3_REPORT.md | .env.example, .gitignore, requirements.txt, src/llm/*, src/validate/*, src/retrieval/*, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, README.md, PROGRESS.md | Done |
 | 2026-12-02 16:07 IST | Day 3 Run A: enforced strict cache hygiene (never cache errors/empty/unvalidated), replaced Verified:True with VERIFIED/REFUSAL/UNVERIFIED, added scripted mock_responses + 3 mock rewrite queries, split 13 individual tests (28/28 passed), updated smoke_llm.py oos_tax & DAY3_REPORT.md | src/llm/client.py, src/llm/answer.py, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-02 16:36 IST | Day 3 Run B fix: added sanitized exception reasons (key/URL param scrubbing), LLM_ERROR label (no validation retry), smoke_llm probe + reason output, 2 new tests (30/30 passed), ran live smoke (revealed gemini-2.5-flash 404) | src/llm/client.py, src/llm/answer.py, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, PROGRESS.md | Done |
+| 2026-12-02 16:44 IST | Day 3 Run C: added --show-answers and --extra to smoke_llm.py, ran live smoke with gemini/gemini-3.5-flash-lite (6/6 VERIFIED, 2/2 HARD REFUSAL, 4/4 extra pass, 0 retries, 0 invalid citations), updated DAY3_REPORT.md & PROGRESS.md | scripts/smoke_llm.py, DAY3_REPORT.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
@@ -94,6 +96,7 @@
 | 2026-12-02 | Build amended_by reverse map from external_references and surface DPDP Sec 44 alongside IT 43A/81/87 | Lets LLM quote Sec 44's own text while stating commencement dates are not in the corpus |
 | 2026-12-02 | Validate every citation/quote/omitted-disclosure/sentence; retry once on failure, then replace with safe refusal | Prevents unverified or hallucinated citations from ever being shown as verified |
 | 2026-12-02 | Use three-state verification_status (VERIFIED / REFUSAL / UNVERIFIED) and never cache errors, empty responses, or validation failures | Distinguishes legitimate refusals from verified answers and failed retries, and prevents poisoned cache entries |
+| 2026-12-02 | Use gemini-3.5-flash-lite (via .env) for live Gemini smoke verification | gemini-2.5-flash returned 404 NOT_FOUND for new users; gemini-3.5-flash-lite achieved 100% valid citations with 0 retries |
 
 ## Open issues / blockers
 - **IT Act Sec 43A vs DPDP Sec 44(2)(a):** IT Act PDF shows Sec 43A as in-force, while DPDP Sec 44(2)(a) states "section 43A shall be omitted" (commencement notification status is not in the corpus).

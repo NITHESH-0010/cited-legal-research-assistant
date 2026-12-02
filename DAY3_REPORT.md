@@ -15,10 +15,13 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - `tests/test_llm_and_validator.py` — 13 fast unit tests (7 split validator tests from real `sections.json` text + 6 flow/cache/scripted-mock end-to-end tests).
 - `scripts/smoke_llm.py` — Standalone 8-question live smoke test script (uses `oos_tax` verbatim from `tests/calibration_queries.json`; not part of `pytest`).
 
-## 3. Results (Mock-Tested Only)
-- **Fast `pytest -v` (mock/stub only):** **`28 passed, 2 deselected in 0.62s`**.
-- **Full `pytest -m "slow or not slow" -v` (mock/stub + PDF/index integration):** **`30 passed in 25.17s`**.
-- **Live smoke test (`scripts/smoke_llm.py` with `gemini / gemini-2.5-flash`):** Connectivity probe and all 6 non-`HARD` questions returned `LLM_ERROR` (`ClientError: 404 NOT_FOUND` — `models/gemini-2.5-flash` is no longer available to new users; suggests `gemini-3.5-flash-lite`); both `HARD` questions (`oos_tax`, `section 8 of the RTI Act`) returned `REFUSAL` with `0` LLM calls.
+## 3. Results (Live Smoke Test + Unit Tests)
+- **Fast `pytest -v` (mock/stub unit tests):** **`28 passed, 2 deselected in 0.58s`**.
+- **Full `pytest -m "slow or not slow" -v`:** **`30 passed in 25.17s`** (from Run B).
+- **Live smoke test (`scripts/smoke_llm.py --show-answers --extra`, `provider=gemini`, `model=gemini-3.5-flash-lite`):**
+  - **Initial 8-question set (`n=6` live answers + `2` `HARD` refusals):** `6/6` live answers `VERIFIED` on first attempt (`0` retries, `18/18` citations `VALID`, `0` `INVALID`); `2/2` `HARD` refusals (`oos_tax`, `section 8 of the RTI Act`) with `0` LLM calls.
+  - **Extra 4 adversarial questions:** DPDP commencement date (`VERIFIED`, quotes Sec 1), court cases on data fiduciary (`REFUSAL`), Sec 43A still in force (`VERIFIED`, cites IT Sec 43A + DPDP Sec 44 `amended_by` & notes missing commencement date), and `oos_tax` (`HARD` `REFUSAL`).
+  - **Note on earlier run:** The first live run failed with `ClientError: 404 NOT_FOUND` on `gemini-2.5-flash` (which is unavailable to new users); switching `.env` to `gemini-3.5-flash-lite` resolved it cleanly.
 - **CLI (`python -m src.app.ask`) with `mock / mock`:**
   - `"what is the penalty for a personal data breach"` -> `Tier: OK`, `Status: REFUSAL` (mock default `answerable=False`), rewrote **3** queries.
   - `"section 66A"` -> `Tier: OK`, `Status: REFUSAL` (mock default), direct lookup of IT Sec `66A` (`omitted`), skipped rewrite.
@@ -32,7 +35,8 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **Retry-once-then-safe-refusal:** Failed citation validation triggers one corrective retry with the exact failure list; a second failure replaces the answer with a safe refusal (`UNVERIFIED`) and shows the retrieved sections.
 
 ## 5. Known Limitations
-- **Live Gemini model 404 (`gemini-2.5-flash`):** Running `scripts/smoke_llm.py` with `provider=gemini, model=gemini-2.5-flash` fails with `ClientError: 404 NOT_FOUND` (`models/gemini-2.5-flash` unavailable to new users; API suggests `models/gemini-3.5-flash-lite`). Live end-to-end cited answer generation remains unverified until `LLM_MODEL` in `.env` is updated to an active model.
+- **Earlier 404 on `gemini-2.5-flash`:** `gemini-2.5-flash` is unavailable to new users (`404 NOT_FOUND`); live verification used `gemini-3.5-flash-lite`.
+- **No court-case or commencement-date lookup:** Case law and Gazette commencement notifications are outside the two-Act PDF corpus (correctly refused or flagged as missing by the assistant).
 - **Mock default is a refusal:** With `LLM_PROVIDER=mock` (without `mock_responses`), `ask.py` returns `answerable=false` (`REFUSAL`) for all non-HARD queries.
 - **Page-level footnote attachment (from Day 1):** Footnotes are matched per page, so neighbouring sections on the same page can occasionally receive an adjacent footnote.
 
