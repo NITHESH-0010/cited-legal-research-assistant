@@ -11,10 +11,11 @@ Every claim is backed by an exact section citation and quoted text from the sour
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
 ## Current Status
-- **Day 1 Complete and Verified (Day 2 not started):** Project scaffolded; both Acts parsed into 174 verified section/schedule chunks in `data/processed/sections.json` with full-field regression diff and 7/7 `pytest` checks passing.
+- **Day 2 Complete (Day 3 not started):** ChromaDB (`BAAI/bge-small-en-v1.5`) + BM25 hybrid retrieval, direct section lookup, CLI, and evaluation (`10/10` in-scope hit@5; `11/11` pytest passing) are complete.
 
 ## Daily Reports
 - [DAY1_REPORT.md](DAY1_REPORT.md) — Day 1 scaffold, PDF ingestion, schedule table extraction, verification, and test results.
+- [DAY2_REPORT.md](DAY2_REPORT.md) — Day 2 retrieval units, ChromaDB + BM25 index, hybrid search CLI, and evaluation results.
 
 ## Setup
 
@@ -36,22 +37,39 @@ Every claim is backed by an exact section citation and quoted text from the sour
    ```bash
    cp .env.example .env
    ```
-   Fill in your LLM provider settings in `.env` (used from Day 3 onwards).
+   Defaults include `EMBED_MODEL=BAAI/bge-small-en-v1.5` and `TOP_K=5`. Fill in your LLM provider settings in `.env` from Day 3 onwards.
 
 ## Usage
 
-### Run Ingestion (Day 1)
-Parse `corpus/IT ACT 21.pdf` and `corpus/DPDP ACT 22.pdf` into `data/processed/sections.json` and print verification checks:
+### 1. Run Ingestion (Day 1)
+Parse `corpus/IT ACT 21.pdf` and `corpus/DPDP ACT 22.pdf` into `data/processed/sections.json`:
 ```bash
 python -m src.ingest.parse_acts
 ```
 
-### Run Tests
-Fast suite (default, skips slow PDF re-scan):
+### 2. Build Search Index (Day 2)
+Build the persistent ChromaDB vector index and BM25 keyword index (`data/index/`):
+```bash
+python -m src.retrieval.build_index
+```
+
+### 3. Search via CLI (Day 2)
+```bash
+python -m src.retrieval.cli "section 43A"
+python -m src.retrieval.cli "what is the penalty for a personal data breach" --k 5
+python -m src.retrieval.cli "rights of a data principal" --act dpdp
+```
+
+### 4. Run Tests & Evaluation
+Fast suite (default, skips slow PDF/model tests):
 ```bash
 python -m pytest -v
 ```
-Full suite (includes `@pytest.mark.slow` footnote audit):
+Full suite (includes `@pytest.mark.slow` tests):
 ```bash
 python -m pytest -m "slow or not slow" -v
+```
+Retrieval evaluation:
+```bash
+python -m src.retrieval.evaluate_retrieval
 ```

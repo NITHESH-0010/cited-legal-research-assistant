@@ -1,16 +1,16 @@
 # PROGRESS
 
 ## Current status
-- Day: 1 complete and verified, Day 2 not started
-- Last updated: 2026-12-02 10:25 IST
-- Overall: Day 1 complete and verified, Day 2 not started (full-field regression check, bracket audit, fast/slow pytest marker, git automation rules, and DAY1_REPORT.md complete)
-- Next action: Day 2 embeddings, ChromaDB, BM25, and hybrid retrieval
+- Day: 2 complete, Day 3 not started
+- Last updated: 2026-12-02 10:42 IST
+- Overall: Day 2 complete (246 retrieval units indexed with BAAI/bge-small-en-v1.5 in ChromaDB + BM25, hybrid search + direct lookup CLI, 10/10 in-scope hit@5, 11/11 pytest passing, DAY2_REPORT.md created)
+- Next action: Day 3 LLM generation wrapper, citation format, and citation validator
 
 ## Day tracker
 | Day | Date | Goal | Status |
 |-----|------|------|--------|
 | 1 | Wed 2 Dec | Scaffold + ingestion | Complete |
-| 2 | Thu 3 Dec | Hybrid retrieval | Not started |
+| 2 | Thu 3 Dec | Hybrid retrieval | Complete |
 | 3 | Fri 4 Dec | Generation + citation validator | Not started |
 | 4 | Sat 5 Dec | UI + refusals | Not started |
 | 5 | Sun 6 Dec | Evaluation + fixes | Not started |
@@ -21,9 +21,9 @@
 - [x] Parse IT Act into sections
 - [x] Parse DPDP Act into sections
 - [x] Verify section counts and samples
-- [ ] Embeddings + ChromaDB index
-- [ ] BM25 index
-- [ ] Hybrid retrieval + direct section lookup
+- [x] Embeddings + ChromaDB index
+- [x] BM25 index
+- [x] Hybrid retrieval + direct section lookup
 - [ ] LLM wrapper + cited answer generation
 - [ ] Citation validator
 - [ ] Streamlit UI
@@ -42,6 +42,7 @@
 | 2026-12-02 10:01 IST | Day 1 fix round 3: fixed DPDP Sec 44 external_references (TRAI s.14, RTI s.8(1)(j), IT s.43A/81/87(2)(ob)), exact footnote reconciliation (0 unaccounted), fixed small-caps letter preservation in Sec 3A footnote 2, schedule bracket cleaning + omitted flag on [***], pytest (7/7 passed) | src/ingest/parse_acts.py, tests/test_ingest.py, data/processed/sections.json, PROGRESS.md | Done |
 | 2026-12-02 10:18 IST | Day 1 close-out: ran final verification & regression checks, created DAY1_REPORT.md, updated README.md and .gitignore to track data/processed/sections.json | DAY1_REPORT.md, README.md, .gitignore, data/processed/sections.json, PROGRESS.md | Done |
 | 2026-12-02 10:25 IST | Day 1 final verification + setup: full-field regression diff vs e91b10e (0 unexplained), bracket audit, pytest.ini slow marker (0.26s fast / full suite), added git automation rules 9-11 to PLAN.md, updated DAY1_REPORT.md and README.md | PLAN.md, pytest.ini, tests/test_ingest.py, DAY1_REPORT.md, README.md, PROGRESS.md | Done |
+| 2026-12-02 10:42 IST | Day 2: built boundary-aware retrieval units (246 units), ChromaDB (BAAI/bge-small-en-v1.5) + BM25 index, hybrid RRF + direct lookup search & CLI, evaluation (10/10 hit@5, 1/2 OOS), tests (11/11), DAY2_REPORT.md | .env.example, .gitignore, src/retrieval/units.py, src/retrieval/build_index.py, src/retrieval/search.py, src/retrieval/cli.py, src/retrieval/evaluate_retrieval.py, tests/retrieval_cases.json, tests/test_retrieval.py, DAY2_REPORT.md, README.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
@@ -55,9 +56,12 @@
 | 2026-12-02 | Strip leading "The " from external Act names and include sub-clauses (e.g. 8(1)(j), 87(2)(ob)) in external_references | Keeps Act names consistent across chunks and preserves exact sub-clause citations |
 | 2026-12-02 | Register @pytest.mark.slow in pytest.ini with default addopts = -m "not slow" | Keeps default pytest run under 1s (0.26s) while allowing full PDF footnote audit via pytest -m "slow or not slow" |
 | 2026-12-02 | Mandate git add/commit/push to origin main after every completed task (PLAN.md rules 9-11) | Ensures all verified progress, daily reports, and README updates are backed up on GitHub without unpushed work |
+| 2026-12-02 | Split long sections (>1200 chars) at sub-section/clause/item boundaries into 246 retrieval units for indexing only, aggregating back to parent section for results/citations | Differs from PLAN.md ("never fixed size"); improves vector/BM25 precision on 8,700-char definitions/schedules while keeping citations strictly section-level |
+| 2026-12-02 | Set LOW_CONFIDENCE_THRESHOLD = 0.55 on BAAI/bge-small-en-v1.5 cosine similarity | Flags clearly unrelated queries (e.g. cooking at 0.4211) while keeping constant tunable in search.py |
 
 ## Open issues / blockers
-(none yet)
+- **IT Act Sec 43A vs DPDP Sec 44(2)(a):** IT Act PDF shows Sec 43A as in-force, while DPDP Sec 44(2)(a) states "section 43A shall be omitted" (commencement notification status is not in the corpus).
+- **Out-of-scope tax query (`oos_tax`) scored `best_vec_sim=0.6664`:** Above `LOW_CONFIDENCE_THRESHOLD = 0.55` due to Indian statutory phrasing overlap; Day 3 LLM refusal prompt must still refuse when retrieved sections do not answer the question.
 
 ## Metrics
 (filled in on Day 5: retrieval hit@k, citation validity %, refusal accuracy %)

@@ -13,6 +13,7 @@ env/
 data/processed/*
 !data/processed/.gitkeep
 !data/processed/sections.json
+data/index/
 data/chroma/
 *.db
 *.sqlite3

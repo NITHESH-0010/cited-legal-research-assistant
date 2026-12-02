@@ -1,0 +1,120 @@
+[
+  {
+    "id": "direct_43a",
+    "category": "direct",
+    "query": "section 43A",
+    "expected": [
+      {"act_name": "Information Technology Act, 2000", "section_number": "43A"}
+    ],
+    "out_of_scope": false,
+    "why": "IT Act Sec 43A: 'Compensation for failure to protect data'"
+  },
+  {
+    "id": "direct_66a",
+    "category": "direct",
+    "query": "Section 66A of the IT Act",
+    "expected": [
+      {"act_name": "Information Technology Act, 2000", "section_number": "66A"}
+    ],
+    "out_of_scope": false,
+    "why": "IT Act Sec 66A (omitted): 'Punishment for sending offensive messages through communication service, etc'"
+  },
+  {
+    "id": "direct_33_dpdp",
+    "category": "direct",
+    "query": "section 33 of DPDP",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "33"}
+    ],
+    "out_of_scope": false,
+    "why": "DPDP Act Sec 33: 'Penalties'"
+  },
+  {
+    "id": "act_only_it",
+    "category": "act_only",
+    "query": "Information Technology Act 2000",
+    "expected": [
+      {"act_name": "Information Technology Act, 2000", "section_number": "1"}
+    ],
+    "out_of_scope": false,
+    "why": "IT Act Sec 1: 'Short title, extent, commencement and application'"
+  },
+  {
+    "id": "act_only_dpdp",
+    "category": "act_only",
+    "query": "Digital Personal Data Protection Act 2023",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "1"}
+    ],
+    "out_of_scope": false,
+    "why": "DPDP Act Sec 1: 'Short title and commencement'"
+  },
+  {
+    "id": "nl_data_breach",
+    "category": "natural_language",
+    "query": "what must a data fiduciary do when a personal data breach occurs?",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "8"}
+    ],
+    "out_of_scope": false,
+    "why": "DPDP Act Sec 8: 'General obligations of Data Fiduciary' (sub-section 6 requires notifying Board and affected Data Principal)"
+  },
+  {
+    "id": "nl_consent",
+    "category": "natural_language",
+    "query": "requirements for valid consent and withdrawing consent",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "6"}
+    ],
+    "out_of_scope": false,
+    "why": "DPDP Act Sec 6: 'Consent'"
+  },
+  {
+    "id": "nl_children_data",
+    "category": "natural_language",
+    "query": "rules for processing personal data of children and verifiable parental consent",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "9"}
+    ],
+    "out_of_scope": false,
+    "why": "DPDP Act Sec 9: 'Processing of personal data of children'"
+  },
+  {
+    "id": "nl_penalties",
+    "category": "natural_language",
+    "query": "what is the penalty for a personal data breach?",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "Schedule"},
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "33"}
+    ],
+    "out_of_scope": false,
+    "why": "DPDP Act Sec 33: 'Penalties' and DPDP 'Schedule' (Item 1 & 2 list up to 250 crore / 200 crore rupees)"
+  },
+  {
+    "id": "nl_hacking",
+    "category": "natural_language",
+    "query": "punishment for hacking or unauthorised access to a computer system",
+    "expected": [
+      {"act_name": "Information Technology Act, 2000", "section_number": "66"},
+      {"act_name": "Information Technology Act, 2000", "section_number": "43"}
+    ],
+    "out_of_scope": false,
+    "why": "IT Act Sec 66: 'Computer related offences' and Sec 43: 'Penalty and compensation for damage to computer, computer system, etc'"
+  },
+  {
+    "id": "oos_tax",
+    "category": "out_of_scope",
+    "query": "what are the income tax slabs for senior citizens in India?",
+    "expected": [],
+    "out_of_scope": true,
+    "why": "Out of scope: Income Tax Act is not in the corpus; should trigger low_confidence"
+  },
+  {
+    "id": "oos_cooking",
+    "category": "out_of_scope",
+    "query": "how do I bake a chocolate cake at home?",
+    "expected": [],
+    "out_of_scope": true,
+    "why": "Out of scope: cooking is unrelated to IT Act or DPDP Act; should trigger low_confidence"
+  }
+]
