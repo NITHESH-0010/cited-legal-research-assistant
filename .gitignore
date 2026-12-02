@@ -9,8 +9,10 @@ env/
 # Environment & secrets
 .env
 
-# Data & vector stores
-data/processed/
+# Data & vector stores (keep data/processed/sections.json tracked)
+data/processed/*
+!data/processed/.gitkeep
+!data/processed/sections.json
 data/chroma/
 *.db
 *.sqlite3

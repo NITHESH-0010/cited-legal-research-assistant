@@ -1,15 +1,15 @@
 # PROGRESS
 
 ## Current status
-- Day: 1 (completed, round 3 fixes verified)
-- Last updated: 2026-12-02 10:01 IST
-- Overall: Day 1 scaffold, PDF ingestion (174 chunks), schedule tables, zero word-loss, exact footnote reconciliation (0 unaccounted), external_references, and pytest suite (7/7 passing) complete
+- Day: 1 complete, Day 2 not started
+- Last updated: 2026-12-02 10:18 IST
+- Overall: Day 1 complete, Day 2 not started (174 chunks verified in data/processed/sections.json, 7/7 pytest passing, DAY1_REPORT.md created)
 - Next action: Day 2 embeddings, ChromaDB, BM25, and hybrid retrieval
 
 ## Day tracker
 | Day | Date | Goal | Status |
 |-----|------|------|--------|
-| 1 | Wed 2 Dec | Scaffold + ingestion | Done |
+| 1 | Wed 2 Dec | Scaffold + ingestion | Complete |
 | 2 | Thu 3 Dec | Hybrid retrieval | Not started |
 | 3 | Fri 4 Dec | Generation + citation validator | Not started |
 | 4 | Sat 5 Dec | UI + refusals | Not started |
@@ -40,6 +40,7 @@
 | 2026-12-01 23:53 IST | Day 1 fix: added Schedules (5 chunks), external_references, status_note, text_raw/cleaned text, footnotes, 66A struck-down/judicial_note, and extended verification (174 chunks) | src/ingest/parse_acts.py, data/processed/sections.json, PROGRESS.md | Done |
 | 2026-12-01 23:59 IST | Day 1 fix round 2: Schedule table row extraction (rows field), zero word-loss check, 66A status="omitted" + annotation_source, page-level footnote attachment & audit, pytest suite (5/5 passed) | requirements.txt, src/ingest/parse_acts.py, tests/test_ingest.py, data/processed/sections.json, PROGRESS.md | Done |
 | 2026-12-02 10:01 IST | Day 1 fix round 3: fixed DPDP Sec 44 external_references (TRAI s.14, RTI s.8(1)(j), IT s.43A/81/87(2)(ob)), exact footnote reconciliation (0 unaccounted), fixed small-caps letter preservation in Sec 3A footnote 2, schedule bracket cleaning + omitted flag on [***], pytest (7/7 passed) | src/ingest/parse_acts.py, tests/test_ingest.py, data/processed/sections.json, PROGRESS.md | Done |
+| 2026-12-02 10:18 IST | Day 1 close-out: ran final verification & regression checks, created DAY1_REPORT.md, updated README.md and .gitignore to track data/processed/sections.json | DAY1_REPORT.md, README.md, .gitignore, data/processed/sections.json, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |

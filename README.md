@@ -8,6 +8,9 @@ Every claim is backed by an exact section citation and quoted text from the sour
 
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
+## Current Status
+- **Day 1 Complete (Day 2 not started):** Project scaffolded; both Acts parsed into 174 verified section/schedule chunks in `data/processed/sections.json` with 7/7 `pytest` checks passing. See `DAY1_REPORT.md` for details.
+
 ## Setup
 
 1. Create and activate a virtual environment:
@@ -32,8 +35,13 @@ Every claim is backed by an exact section citation and quoted text from the sour
 
 ## Usage
 
-### Day 1: Ingest & Verify PDFs
-Parse `corpus/IT ACT 21.pdf` and `corpus/DPDP ACT 22.pdf` into section-level chunks saved to `data/processed/sections.json`:
+### Run Ingestion (Day 1)
+Parse `corpus/IT ACT 21.pdf` and `corpus/DPDP ACT 22.pdf` into `data/processed/sections.json` and print verification checks:
 ```bash
 python -m src.ingest.parse_acts
+```
+
+### Run Tests
+```bash
+python -m pytest -v
 ```
