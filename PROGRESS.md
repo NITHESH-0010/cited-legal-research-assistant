@@ -1,36 +1,36 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 3 complete, Day 4 not started
-- **Last commit:** `990b406` (2026-12-02 15:52:19 +0530)
+- **Status:** Day 3 code complete, mock-tested only; live smoke test pending
+- **Last commit:** `9f84372` (2026-12-02 15:57:16 +0530)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
-  - Day 3: LLM wrapper (`mock|gemini|anthropic|openai`), rewrite, `amended_by`, cited answer + validator, `ask.py` -> `DAY3_REPORT.md`
+  - Day 3 (Run A): LLM wrapper (`mock|gemini|anthropic|openai`), rewrite, `amended_by`, validator, `ask.py` (mock-tested) -> `DAY3_REPORT.md`
 - **Key numbers:**
-  - Tests: `19 passed, 2 deselected in 0.55s` (fast `pytest -v`), `21 passed in 24.85s` (full)
+  - Tests: `26 passed, 2 deselected in 0.59s` (fast `pytest -v`), `28 passed in 32.56s` (full)
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
   - Paraphrase eval (`n=12`): `hit@5 = 91.7%`, `recall@5 = 48.5%`, `recall@5+related = 58.9%`
   - Gate (`src/retrieval/config.py`): `HARD_LOW < 0.53` (or out-of-corpus Act), `SOFT_LOW < 0.70` or `overlap < 0.35`
 - **Public interfaces for Day 4:**
-  - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`), `LegalSearcher().get_context(query, k=8)` (`src/retrieval/search.py`)
+  - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`) -> `verification_status` (`VERIFIED`/`REFUSAL`/`UNVERIFIED`)
   - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm`
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
-- **Open issues:** Live smoke test skipped (`LLM_PROVIDER=mock`); IT Sec 43A vs DPDP Sec 44(2)(a) commencement not in corpus
-- **Next action:** Day 4 Streamlit UI, refusal handling, and disclaimer
+- **Open issues:** Live smoke test not run (`LLM_PROVIDER=mock`); IT Sec 43A vs DPDP Sec 44(2)(a) commencement not in corpus
+- **Next action:** Run live `scripts/smoke_llm.py` with a real provider key, then begin Day 4 Streamlit UI
 
 ## Current status
-- Day: 3 complete, Day 4 not started
-- Last updated: 2026-12-02 15:57 IST
-- Overall: Day 3 complete (LLM wrapper, query rewriting, amended_by, cited answer generation, citation validator, ask.py CLI, 21/21 pytest passing, DAY3_REPORT.md created)
-- Next action: Day 4 Streamlit UI, refusal handling, and disclaimer
+- Day: 3 (code complete, mock-tested only; live smoke test pending)
+- Last updated: 2026-12-02 16:07 IST
+- Overall: Day 3 Run A fixes complete (cache hygiene, VERIFIED/REFUSAL/UNVERIFIED labels, scripted mock, 13 split tests, 28/28 pytest passing); live smoke test pending
+- Next action: Live smoke test with configured provider, then Day 4 Streamlit UI
 
 ## Day tracker
 | Day | Date | Goal | Status |
 |-----|------|------|--------|
 | 1 | Wed 2 Dec | Scaffold + ingestion | Complete |
 | 2 | Thu 3 Dec | Hybrid retrieval | Complete |
-| 3 | Fri 4 Dec | Generation + citation validator | Complete |
+| 3 | Fri 4 Dec | Generation + citation validator | In progress (mock-tested only; live smoke pending) |
 | 4 | Sat 5 Dec | UI + refusals | Not started |
 | 5 | Sun 6 Dec | Evaluation + fixes | Not started |
 | Buffer | 7-8 Dec | Polish + final push | Not started |
@@ -67,6 +67,7 @@
 | 2026-12-02 11:29 IST | Day 2 fix round 3: audited 12 paraphrase misses & recall@5+rel (58.9%), benchmarked bge-base-en-v1.5 (kept bge-small), widened HARD_LOW to 0.53 (+0.054 margin), added get_context(query, k=8) + stub test, updated DAY2_REPORT.md & README.md | .env.example, src/retrieval/config.py, src/retrieval/search.py, tests/test_retrieval.py, DAY2_REPORT.md, README.md, PROGRESS.md | Done |
 | 2026-12-02 15:52 IST | Docs: added CURRENT STATE block (<30 lines) to PROGRESS.md and updated PLAN.md Section 7 rules 10-12 | PLAN.md, PROGRESS.md | Done |
 | 2026-12-02 15:57 IST | Day 3: built LLMClient (mock/gemini/anthropic/openai + cache), amended_by map, query rewriting (RRF), context builder, cited answer generator, citation validator (retry-once-then-refuse), ask.py CLI, smoke_llm.py, 6 fast tests (21/21 passed), DAY3_REPORT.md | .env.example, .gitignore, requirements.txt, src/llm/*, src/validate/*, src/retrieval/*, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, README.md, PROGRESS.md | Done |
+| 2026-12-02 16:07 IST | Day 3 Run A: enforced strict cache hygiene (never cache errors/empty/unvalidated), replaced Verified:True with VERIFIED/REFUSAL/UNVERIFIED, added scripted mock_responses + 3 mock rewrite queries, split 13 individual tests (28/28 passed), updated smoke_llm.py oos_tax & DAY3_REPORT.md | src/llm/client.py, src/llm/answer.py, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
@@ -91,6 +92,7 @@
 | 2026-12-02 | Rewrite non-direct, non-HARD queries via LLM (json_mode) and merge via RRF with fallback to original query | Improves recall on plain-English paraphrases without risking invented section numbers or failing if rewrite errors |
 | 2026-12-02 | Build amended_by reverse map from external_references and surface DPDP Sec 44 alongside IT 43A/81/87 | Lets LLM quote Sec 44's own text while stating commencement dates are not in the corpus |
 | 2026-12-02 | Validate every citation/quote/omitted-disclosure/sentence; retry once on failure, then replace with safe refusal | Prevents unverified or hallucinated citations from ever being shown as verified |
+| 2026-12-02 | Use three-state verification_status (VERIFIED / REFUSAL / UNVERIFIED) and never cache errors, empty responses, or validation failures | Distinguishes legitimate refusals from verified answers and failed retries, and prevents poisoned cache entries |
 
 ## Open issues / blockers
 - **IT Act Sec 43A vs DPDP Sec 44(2)(a):** IT Act PDF shows Sec 43A as in-force, while DPDP Sec 44(2)(a) states "section 43A shall be omitted" (commencement notification status is not in the corpus).

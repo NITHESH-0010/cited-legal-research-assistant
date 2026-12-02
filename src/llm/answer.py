@@ -129,7 +129,7 @@ def generate_answer(
             "tier": "HARD",
             "rewritten_queries": [],
             "answerable": False,
-            "verified": True,
+            "verification_status": "REFUSAL",
             "retries": 0,
             "answer": HARD_REFUSAL_TEXT,
             "citations": [],
@@ -148,23 +148,26 @@ def generate_answer(
     val_report: dict[str, Any] = {"valid": False, "failures": [], "citation_results": []}
 
     for attempt in range(2):
+        prompt_to_send = user_prompt
+        if attempt == 1:
+            retries = 1
+            err_list = "\n".join(f"- {f}" for f in val_report["failures"])
+            prompt_to_send = (
+                f"{user_prompt}\n\n"
+                f"PREVIOUS ATTEMPT FAILED CITATION VALIDATION FOR THESE REASONS:\n{err_list}\n"
+                "Fix every issue above using ONLY exact verbatim quotes from the provided sections, "
+                "or set answerable=false."
+            )
         try:
-            prompt_to_send = user_prompt
-            if attempt == 1:
-                retries = 1
-                err_list = "\n".join(f"- {f}" for f in val_report["failures"])
-                prompt_to_send = (
-                    f"{user_prompt}\n\n"
-                    f"PREVIOUS ATTEMPT FAILED CITATION VALIDATION FOR THESE REASONS:\n{err_list}\n"
-                    "Fix every issue above using ONLY exact verbatim quotes from the provided sections, "
-                    "or set answerable=false."
-                )
             raw = llm.complete(ANSWER_SYSTEM_PROMPT, prompt_to_send, json_mode=True)
             parsed = json.loads(raw)
             val_report = validate_answer(parsed, context_sections, searcher.sections_by_key)
             if val_report["valid"]:
                 break
+            # Never cache answers that fail validation
+            llm.invalidate_cache(ANSWER_SYSTEM_PROMPT, prompt_to_send, json_mode=True)
         except (LLMError, json.JSONDecodeError) as exc:
+            llm.invalidate_cache(ANSWER_SYSTEM_PROMPT, prompt_to_send, json_mode=True)
             val_report = {
                 "valid": False,
                 "failures": [f"Generation/JSON error: {exc}"],
@@ -177,7 +180,7 @@ def generate_answer(
             "tier": ctx["low_confidence_tier"],
             "rewritten_queries": rewritten_queries,
             "answerable": False,
-            "verified": False,
+            "verification_status": "UNVERIFIED",
             "retries": retries,
             "answer": UNVERIFIED_REFUSAL_TEXT,
             "citations": [],
@@ -198,7 +201,7 @@ def generate_answer(
         "tier": ctx["low_confidence_tier"],
         "rewritten_queries": rewritten_queries,
         "answerable": answerable,
-        "verified": True,
+        "verification_status": "VERIFIED" if answerable else "REFUSAL",
         "retries": retries,
         "answer": final_answer,
         "citations": parsed.get("citations", []),

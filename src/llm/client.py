@@ -41,6 +41,7 @@ class LLMClient:
         max_retries: int | None = None,
         cache_dir: Path = CACHE_DIR,
         use_cache: bool = True,
+        mock_responses: list[str] | None = None,
     ) -> None:
         load_dotenv()
         self.provider = (provider or os.getenv("LLM_PROVIDER", "mock")).strip().lower()
@@ -53,6 +54,7 @@ class LLMClient:
         self.max_retries = int(max_retries if max_retries is not None else os.getenv("LLM_MAX_RETRIES", "2"))
         self.cache_dir = cache_dir
         self.use_cache = use_cache
+        self.mock_responses = list(mock_responses) if mock_responses is not None else None
         self.call_count = 0
 
     @staticmethod
@@ -79,6 +81,12 @@ class LLMClient:
         digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
         return self.cache_dir / f"{digest}.json"
 
+    def invalidate_cache(self, system: str, user: str, json_mode: bool = False) -> None:
+        """Remove a cached entry (e.g. if downstream JSON/citation validation failed)."""
+        cpath = self._cache_path(system, user, json_mode)
+        if cpath.exists():
+            cpath.unlink()
+
     def complete(self, system: str, user: str, json_mode: bool = False) -> str:
         """Generate a completion with disk caching and retry/backoff."""
         if self.use_cache:
@@ -98,7 +106,8 @@ class LLMClient:
             try:
                 self.call_count += 1
                 text = self._dispatch(system, user, json_mode)
-                if self.use_cache:
+                # Never cache empty responses
+                if self.use_cache and text and text.strip():
                     self.cache_dir.mkdir(parents=True, exist_ok=True)
                     cpath = self._cache_path(system, user, json_mode)
                     cpath.write_text(
@@ -128,11 +137,17 @@ class LLMClient:
         raise LLMError(f"Unsupported provider: {self.provider}")
 
     def _call_mock(self, system: str, user: str, json_mode: bool) -> str:
-        # Query-rewriting prompt detection
+        if self.mock_responses:
+            return self.mock_responses.pop(0)
+        # Query-rewriting prompt detection (returns 3 legal search queries)
         if "search queries" in system.lower() and "do not answer" in system.lower():
             return json.dumps(
                 {
-                    "queries": [user.strip()[:80], "personal data protection obligations"],
+                    "queries": [
+                        user.strip()[:80],
+                        "personal data protection obligations",
+                        "information technology act penalties",
+                    ],
                     "acts": ["IT Act", "DPDP Act"],
                 }
             )

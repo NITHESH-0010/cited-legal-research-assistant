@@ -24,7 +24,7 @@ def main() -> None:
     res = generate_answer(args.query, searcher=searcher, client=client, k=8)
 
     print(f"\nProvider/Model: {client.provider} / {client.model}")
-    print(f"Tier: {res['tier']} | Answerable: {res['answerable']} | Verified: {res['verified']} | Retries: {res['retries']}")
+    print(f"Tier: {res['tier']} | Answerable: {res['answerable']} | Status: {res['verification_status']} | Retries: {res['retries']}")
     if res["rewritten_queries"]:
         print(f"Rewritten queries: {res['rewritten_queries']}")
     print("-" * 72)
