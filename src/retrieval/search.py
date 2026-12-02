@@ -23,6 +23,7 @@ from src.retrieval.config import (
     SOFT_LOW_VEC_THRESHOLD,
 )
 from src.retrieval.query_utils import (
+    build_amended_by_map,
     build_cited_by_map,
     compute_term_overlap,
     detect_act_filter,
@@ -54,6 +55,7 @@ class LegalSearcher:
             make_parent_key(s["act_name"], s["section_number"]): s for s in self.sections
         }
         self.cited_by = build_cited_by_map(self.sections)
+        self.amended_by = build_amended_by_map(self.sections)
 
         if not CHROMA_DIR.exists() or not BM25_PATH.exists():
             raise FileNotFoundError(
@@ -404,6 +406,49 @@ class LegalSearcher:
                 enriched["related_to"] = item["related_to"]
             return enriched
 
+        related_enriched = [enrich(r) for r in resp.get("related_results", [])]
+        existing_keys = {
+            make_parent_key(x["act_name"], x["section_number"])
+            for x in resp["results"]
+        } | {
+            make_parent_key(x["act_name"], x["section_number"])
+            for x in related_enriched
+        }
+
+        # Step 2 (Day 3): Add amending sections from amended_by map (e.g. DPDP Sec 44 for IT 43A/81/87)
+        amended_by_map = getattr(self, "amended_by", {})
+        for r in resp["results"]:
+            r_key = make_parent_key(r["act_name"], r["section_number"])
+            for amend_key in amended_by_map.get(r_key, []):
+                if amend_key in existing_keys:
+                    # Mark existing related item if already present
+                    for rel_item in related_enriched:
+                        if make_parent_key(rel_item["act_name"], rel_item["section_number"]) == amend_key:
+                            rel_item["amended_by"] = True
+                            rel_item["amended_target"] = f"{r['act_name']} Sec {r['section_number']}"
+                    continue
+                amend_sec = self.sections_by_key.get(amend_key)
+                if not amend_sec:
+                    continue
+                existing_keys.add(amend_key)
+                related_enriched.append(
+                    {
+                        "act_name": amend_sec["act_name"],
+                        "section_number": amend_sec["section_number"],
+                        "section_title": amend_sec["section_title"],
+                        "chapter": amend_sec["chapter"],
+                        "status": amend_sec["status"],
+                        "status_note": amend_sec.get("status_note"),
+                        "footnotes": amend_sec.get("footnotes", []),
+                        "text": amend_sec["text"],
+                        "match_type": "related",
+                        "score": 0.0,
+                        "vector_similarity": None,
+                        "amended_by": True,
+                        "amended_target": f"{r['act_name']} Sec {r['section_number']}",
+                    }
+                )
+
         return {
             "query": resp["query"],
             "low_confidence_tier": tier,
@@ -411,5 +456,5 @@ class LegalSearcher:
             "best_vector_similarity": resp.get("best_vector_similarity"),
             "top_term_overlap": resp.get("top_term_overlap"),
             "sections": [enrich(r) for r in resp["results"]],
-            "related_sections": [enrich(r) for r in resp.get("related_results", [])],
+            "related_sections": related_enriched,
         }

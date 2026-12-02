@@ -1,0 +1,179 @@
+"""Citation validator for generated legal answers."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from src.retrieval.config import DPDP_ACT, IT_ACT
+from src.retrieval.units import make_parent_key
+
+INLINE_CITATION_RE = re.compile(
+    r"\[((?:IT Act|Information Technology Act(?:, 2000)?|DPDP Act|Digital Personal Data Protection Act(?:, 2023)?))"
+    r"\s*,\s*(?:Sec\.?\s*)?([A-Za-z0-9 ]+?)\]",
+    re.IGNORECASE,
+)
+
+# Abbreviations that end with '.' and should not split sentences
+ABBREV_RE = re.compile(
+    r"\b(?:Sec|Secs|s|No|Nos|w\.e\.f|e\.g|i\.e|v|vs|etc|Dr|Mr|Mrs|Ms)\.",
+    re.IGNORECASE,
+)
+
+
+def normalize_act_label(act: str) -> str:
+    a = act.strip().lower()
+    if a in ("it act", "it", "information technology act", "information technology act, 2000"):
+        return IT_ACT
+    if a in ("dpdp act", "dpdp", "digital personal data protection act", "digital personal data protection act, 2023"):
+        return DPDP_ACT
+    return act.strip()
+
+
+def short_act_label(act_name: str) -> str:
+    if act_name == IT_ACT:
+        return "IT Act"
+    if act_name == DPDP_ACT:
+        return "DPDP Act"
+    return act_name
+
+
+def format_citation_id(act_name: str, section_number: str) -> str:
+    label = short_act_label(act_name)
+    if "schedule" in section_number.lower():
+        return f"[{label}, {section_number}]"
+    return f"[{label}, Sec {section_number}]"
+
+
+def normalize_for_quote(text: str) -> str:
+    """Normalize case, brackets, quotes, dashes, and whitespace for quote matching."""
+    t = text.lower()
+    t = t.replace("[", " ").replace("]", " ")
+    t = t.replace("“", '"').replace("”", '"').replace("‘", "'").replace("’", "'")
+    t = t.replace("––", "-").replace("–", "-").replace("—", "-")
+    t = re.sub(r"\s+", " ", t)
+    return t.strip()
+
+
+def split_sentences(text: str) -> list[str]:
+    """Split answer text into sentences without breaking on legal abbreviations or citations."""
+    cleaned = text.strip()
+    if not cleaned:
+        return []
+    # Temporarily mask periods inside abbreviations and bracketed citations
+    masked = ABBREV_RE.sub(lambda m: m.group(0).replace(".", "<DOT>"), cleaned)
+    masked = re.sub(r"\[[^\]]+\]", lambda m: m.group(0).replace(".", "<DOT>"), masked)
+    # Also mask decimal/section dots like "s. 43A" or "Sec. 2"
+    masked = re.sub(r"(\b\d+)\.(\d+)", r"\1<DOT>\2", masked)
+    parts = re.split(r"(?<=[.!?])\s+", masked)
+    return [p.replace("<DOT>", ".").strip() for p in parts if p.strip()]
+
+
+def extract_inline_citations(text: str) -> list[tuple[str, str]]:
+    """Return list of (canonical_act_name, section_number) found in text."""
+    found: list[tuple[str, str]] = []
+    for m in INLINE_CITATION_RE.finditer(text):
+        act = normalize_act_label(m.group(1))
+        sec = re.sub(r"^Sec\.?\s*", "", m.group(2).strip(), flags=re.IGNORECASE)
+        # Normalize case for sub-lettered numbers like 43a -> 43A
+        if re.match(r"^\d+[a-z]+$", sec, re.I):
+            sec = sec.upper()
+        found.append((act, sec))
+    return found
+
+
+def validate_answer(
+    parsed: dict[str, Any],
+    context_sections: list[dict[str, Any]],
+    all_sections_by_key: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Validate citations, quotes, omitted-status disclosures, and sentence coverage."""
+    failures: list[str] = []
+    citation_results: list[dict[str, Any]] = []
+
+    answerable = bool(parsed.get("answerable", False))
+    answer = str(parsed.get("answer") or "").strip()
+    citations = parsed.get("citations") or []
+
+    if not answerable:
+        return {"valid": True, "failures": [], "citation_results": []}
+
+    if not answer:
+        failures.append("answerable=true but answer text is empty.")
+        return {"valid": False, "failures": failures, "citation_results": []}
+
+    context_keys = {
+        make_parent_key(s["act_name"], s["section_number"]) for s in context_sections
+    }
+
+    if not citations:
+        failures.append("No structured citations provided for answerable=true.")
+
+    for cit in citations:
+        act_raw = str(cit.get("act", ""))
+        sec_raw = str(cit.get("section", "")).strip()
+        sec_norm = re.sub(r"^Sec\.?\s*", "", sec_raw, flags=re.IGNORECASE)
+        if re.match(r"^\d+[a-z]+$", sec_norm, re.I):
+            sec_norm = sec_norm.upper()
+        quote = str(cit.get("quote", "")).strip()
+        act_canon = normalize_act_label(act_raw)
+        key = make_parent_key(act_canon, sec_norm)
+
+        reasons: list[str] = []
+        sec_record = all_sections_by_key.get(key)
+        if sec_record is None:
+            reasons.append(f"Section {key} does not exist in sections.json.")
+        else:
+            if key not in context_keys:
+                reasons.append(f"Section {key} was not in the provided retrieval context.")
+            if not quote:
+                reasons.append(f"Missing verbatim quote for {key}.")
+            else:
+                norm_quote = normalize_for_quote(quote)
+                norm_text = normalize_for_quote(sec_record["text"])
+                if norm_quote not in norm_text:
+                    reasons.append(f"Quote for {key} not found verbatim in section text.")
+            if sec_record.get("status") == "omitted" and "omitted" not in answer.lower():
+                reasons.append(
+                    f"Section {key} has status='omitted', but answer does not state that it is omitted."
+                )
+
+        is_ok = len(reasons) == 0
+        if not is_ok:
+            failures.extend(reasons)
+        citation_results.append(
+            {
+                "act": act_canon,
+                "section": sec_norm,
+                "quote": quote,
+                "valid": is_ok,
+                "reason": "; ".join(reasons) if reasons else "OK",
+            }
+        )
+
+    # Check inline citations in answer text also exist and were in context
+    inline = extract_inline_citations(answer)
+    for act_canon, sec_norm in inline:
+        key = make_parent_key(act_canon, sec_norm)
+        sec_record = all_sections_by_key.get(key)
+        if sec_record is None:
+            failures.append(f"Inline citation {key} does not exist in sections.json.")
+        elif key not in context_keys:
+            failures.append(f"Inline citation {key} was not in the provided retrieval context.")
+        elif sec_record.get("status") == "omitted" and "omitted" not in answer.lower():
+            failures.append(
+                f"Inline citation {key} has status='omitted', but answer does not state that it is omitted."
+            )
+
+    # (e) Every sentence of the answer must contain at least one citation
+    for idx, sent in enumerate(split_sentences(answer), start=1):
+        if not extract_inline_citations(sent):
+            failures.append(f"Sentence {idx} has no inline citation: {sent[:80]!r}")
+
+    # Deduplicate failure messages while preserving order
+    unique_failures = list(dict.fromkeys(failures))
+    return {
+        "valid": len(unique_failures) == 0,
+        "failures": unique_failures,
+        "citation_results": citation_results,
+    }

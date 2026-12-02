@@ -139,3 +139,25 @@ def build_cited_by_map(sections: list[dict[str, Any]]) -> dict[str, list[str]]:
                 if src_key not in lst:
                     lst.append(src_key)
     return cited_by
+
+
+def build_amended_by_map(sections: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Build a reverse map: target parent_key -> list of amending parent_keys from external_references."""
+    amended_by: dict[str, list[str]] = {}
+    valid_keys = {make_parent_key(s["act_name"], s["section_number"]) for s in sections}
+
+    for sec in sections:
+        src_key = make_parent_key(sec["act_name"], sec["section_number"])
+        for ext in sec.get("external_references", []):
+            ext_act = ext.get("act", "")
+            ext_sec = ext.get("section", "")
+            # Strip sub-clause suffix like "87(2)(ob)" -> "87"
+            base_sec = re.match(r"^(\d+[A-Z]?)", ext_sec)
+            if not base_sec:
+                continue
+            tgt_key = make_parent_key(ext_act, base_sec.group(1))
+            if tgt_key in valid_keys and tgt_key != src_key:
+                lst = amended_by.setdefault(tgt_key, [])
+                if src_key not in lst:
+                    lst.append(src_key)
+    return amended_by

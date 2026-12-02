@@ -1,35 +1,36 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 2 complete, Day 3 not started
-- **Last commit:** `af6d1d5` (2026-12-02 11:29:18 +0530)
+- **Status:** Day 3 complete, Day 4 not started
+- **Last commit:** `990b406` (2026-12-02 15:52:19 +0530)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
+  - Day 3: LLM wrapper (`mock|gemini|anthropic|openai`), rewrite, `amended_by`, cited answer + validator, `ask.py` -> `DAY3_REPORT.md`
 - **Key numbers:**
-  - Tests: `13 passed, 2 deselected in 0.44s` (fast `pytest -v`), `15` total (`pytest -m "slow or not slow" -v`)
+  - Tests: `19 passed, 2 deselected in 0.55s` (fast `pytest -v`), `21 passed in 24.85s` (full)
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
   - Paraphrase eval (`n=12`): `hit@5 = 91.7%`, `recall@5 = 48.5%`, `recall@5+related = 58.9%`
   - Gate (`src/retrieval/config.py`): `HARD_LOW < 0.53` (or out-of-corpus Act), `SOFT_LOW < 0.70` or `overlap < 0.35`
-- **Public interfaces for Day 3:**
-  - `LegalSearcher().get_context(query, k=8)` (`src/retrieval/search.py`) -> `sections`, `related_sections`, `low_confidence_tier` (`HARD`/`SOFT`/`OK`)
-  - CLI: `python -m src.retrieval.build_index`, `python -m src.retrieval.cli "q"`, `python -m src.retrieval.evaluate_retrieval`
+- **Public interfaces for Day 4:**
+  - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`), `LegalSearcher().get_context(query, k=8)` (`src/retrieval/search.py`)
+  - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm`
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
-- **Open issues:** IT Sec 43A vs DPDP Sec 44(2)(a) commencement not in corpus; paraphrase `recall@5` is `48.5%` (use `k=8` + `related`)
-- **Next action:** Day 3 LLM generation wrapper, `[Act, Sec N]` citation format, and citation validator
+- **Open issues:** Live smoke test skipped (`LLM_PROVIDER=mock`); IT Sec 43A vs DPDP Sec 44(2)(a) commencement not in corpus
+- **Next action:** Day 4 Streamlit UI, refusal handling, and disclaimer
 
 ## Current status
-- Day: 2 complete, Day 3 not started
-- Last updated: 2026-12-02 10:42 IST
-- Overall: Day 2 complete (246 retrieval units indexed with BAAI/bge-small-en-v1.5 in ChromaDB + BM25, hybrid search + direct lookup CLI, 10/10 in-scope hit@5, 11/11 pytest passing, DAY2_REPORT.md created)
-- Next action: Day 3 LLM generation wrapper, citation format, and citation validator
+- Day: 3 complete, Day 4 not started
+- Last updated: 2026-12-02 15:57 IST
+- Overall: Day 3 complete (LLM wrapper, query rewriting, amended_by, cited answer generation, citation validator, ask.py CLI, 21/21 pytest passing, DAY3_REPORT.md created)
+- Next action: Day 4 Streamlit UI, refusal handling, and disclaimer
 
 ## Day tracker
 | Day | Date | Goal | Status |
 |-----|------|------|--------|
 | 1 | Wed 2 Dec | Scaffold + ingestion | Complete |
 | 2 | Thu 3 Dec | Hybrid retrieval | Complete |
-| 3 | Fri 4 Dec | Generation + citation validator | Not started |
+| 3 | Fri 4 Dec | Generation + citation validator | Complete |
 | 4 | Sat 5 Dec | UI + refusals | Not started |
 | 5 | Sun 6 Dec | Evaluation + fixes | Not started |
 | Buffer | 7-8 Dec | Polish + final push | Not started |
@@ -42,8 +43,8 @@
 - [x] Embeddings + ChromaDB index
 - [x] BM25 index
 - [x] Hybrid retrieval + direct section lookup
-- [ ] LLM wrapper + cited answer generation
-- [ ] Citation validator
+- [x] LLM wrapper + cited answer generation
+- [x] Citation validator
 - [ ] Streamlit UI
 - [ ] Refusal handling + disclaimer
 - [ ] Evaluation set (25+) and metrics
@@ -65,6 +66,7 @@
 | 2026-12-02 11:09 IST | Day 2 fix round 2: added chapter prefix & rebuilt index, added cited_by related sections (max 3), added recall@5 & MRR, created 12-query paraphrase_queries.json (48.5% recall@5), calibrated two-tier gate (HARD_LOW < 0.56, SOFT_LOW < 0.70 / overlap < 0.35), updated DAY2_REPORT.md & README.md | src/retrieval/units.py, src/retrieval/config.py, src/retrieval/query_utils.py, src/retrieval/search.py, src/retrieval/cli.py, src/retrieval/evaluate_retrieval.py, tests/paraphrase_queries.json, tests/test_retrieval.py, DAY2_REPORT.md, README.md, PROGRESS.md | Done |
 | 2026-12-02 11:29 IST | Day 2 fix round 3: audited 12 paraphrase misses & recall@5+rel (58.9%), benchmarked bge-base-en-v1.5 (kept bge-small), widened HARD_LOW to 0.53 (+0.054 margin), added get_context(query, k=8) + stub test, updated DAY2_REPORT.md & README.md | .env.example, src/retrieval/config.py, src/retrieval/search.py, tests/test_retrieval.py, DAY2_REPORT.md, README.md, PROGRESS.md | Done |
 | 2026-12-02 15:52 IST | Docs: added CURRENT STATE block (<30 lines) to PROGRESS.md and updated PLAN.md Section 7 rules 10-12 | PLAN.md, PROGRESS.md | Done |
+| 2026-12-02 15:57 IST | Day 3: built LLMClient (mock/gemini/anthropic/openai + cache), amended_by map, query rewriting (RRF), context builder, cited answer generator, citation validator (retry-once-then-refuse), ask.py CLI, smoke_llm.py, 6 fast tests (21/21 passed), DAY3_REPORT.md | .env.example, .gitignore, requirements.txt, src/llm/*, src/validate/*, src/retrieval/*, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, README.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
@@ -86,6 +88,9 @@
 | 2026-12-02 | Add cited_by reverse map and surface up to 3 related non-omitted sections separately (match_type="related") | Surfaces cross-referenced offences like IT Sec 66 (citing Sec 43) without displacing ranked results |
 | 2026-12-02 | Use two-tier confidence gate: HARD_LOW (out-of-corpus Act or vec_sim < 0.56) and SOFT_LOW (0.56 <= vec_sim < 0.70 or overlap < 0.35) | Avoids false hard refusals on plain-English paraphrases (min 0.5842) while blocking clear OOS queries before calling Day 3 LLM |
 | 2026-12-02 | Keep BAAI/bge-small-en-v1.5 over BAAI/bge-base-en-v1.5 and widen HARD_LOW to 0.53 (+0.054 margin below min legitimate 0.5842) | bge-small beat bge-base on paraphrase recall@5 (48.5% vs 46.8%/44.0%), MRR (0.5167 vs 0.5056/0.4924), and build speed (18.6s vs 130.5s) |
+| 2026-12-02 | Rewrite non-direct, non-HARD queries via LLM (json_mode) and merge via RRF with fallback to original query | Improves recall on plain-English paraphrases without risking invented section numbers or failing if rewrite errors |
+| 2026-12-02 | Build amended_by reverse map from external_references and surface DPDP Sec 44 alongside IT 43A/81/87 | Lets LLM quote Sec 44's own text while stating commencement dates are not in the corpus |
+| 2026-12-02 | Validate every citation/quote/omitted-disclosure/sentence; retry once on failure, then replace with safe refusal | Prevents unverified or hallucinated citations from ever being shown as verified |
 
 ## Open issues / blockers
 - **IT Act Sec 43A vs DPDP Sec 44(2)(a):** IT Act PDF shows Sec 43A as in-force, while DPDP Sec 44(2)(a) states "section 43A shall be omitted" (commencement notification status is not in the corpus).
