@@ -74,6 +74,7 @@ class LegalSearcher:
 
         client = chromadb.PersistentClient(path=str(CHROMA_DIR))
         self.collection = client.get_collection(COLLECTION_NAME)
+        self.query_prefix = os.getenv("EMBED_QUERY_PREFIX", "")
 
     def _format_result(
         self,
@@ -254,8 +255,9 @@ class LegalSearcher:
             }
 
         # b) Hybrid search: top-N from Chroma + top-N from BM25, merged via RRF
+        q_for_embed = f"{self.query_prefix}{query}" if getattr(self, "query_prefix", "") else query
         q_emb = self.embed_model.encode(
-            [query], normalize_embeddings=True, show_progress_bar=False
+            [q_for_embed], normalize_embeddings=True, show_progress_bar=False
         )[0].tolist()
 
         where_clause: dict[str, Any] | None = None
@@ -375,4 +377,39 @@ class LegalSearcher:
             "top_term_overlap": round(top_overlap, 4),
             "results": results,
             "related_results": self._related_sections(results),
+        }
+
+    def get_context(self, query: str, k: int = 8) -> dict[str, Any]:
+        """Return top-k ranked sections + up to 3 related sections with full metadata for Day 3 LLM."""
+        resp = self.search(query, top_k=k)
+        tier_map = {"HARD_LOW": "HARD", "SOFT_LOW": "SOFT", "HIGH": "OK"}
+        tier = tier_map.get(resp.get("confidence_tier", "HIGH"), "OK")
+
+        def enrich(item: dict[str, Any]) -> dict[str, Any]:
+            sec = self.sections_by_key[make_parent_key(item["act_name"], item["section_number"])]
+            enriched = {
+                "act_name": sec["act_name"],
+                "section_number": sec["section_number"],
+                "section_title": sec["section_title"],
+                "chapter": sec["chapter"],
+                "status": sec["status"],
+                "status_note": sec.get("status_note"),
+                "footnotes": sec.get("footnotes", []),
+                "text": sec["text"],
+                "match_type": item["match_type"],
+                "score": item["score"],
+                "vector_similarity": item.get("vector_similarity"),
+            }
+            if "related_to" in item:
+                enriched["related_to"] = item["related_to"]
+            return enriched
+
+        return {
+            "query": resp["query"],
+            "low_confidence_tier": tier,
+            "out_of_corpus_act": resp.get("out_of_corpus_act"),
+            "best_vector_similarity": resp.get("best_vector_similarity"),
+            "top_term_overlap": resp.get("top_term_overlap"),
+            "sections": [enrich(r) for r in resp["results"]],
+            "related_sections": [enrich(r) for r in resp.get("related_results", [])],
         }

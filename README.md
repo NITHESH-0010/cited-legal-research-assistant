@@ -11,7 +11,7 @@ Every claim is backed by an exact section citation and quoted text from the sour
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
 ## Current Status
-- **Day 2 Complete and Verified (Day 3 not started):** ChromaDB (`BAAI/bge-small-en-v1.5`, chapter-prefixed) + BM25 hybrid retrieval, direct section lookup, `cited_by` related sections, out-of-corpus Act detector, Sec 2 definition boost, two-tier confidence gate (`HARD_LOW < 0.56`, `SOFT_LOW < 0.70 / overlap < 0.35`), CLI, and evaluation (`100%` hit@5, `95%` recall@5, `1.0` MRR; `48.5%` paraphrase recall@5).
+- **Day 2 Complete and Verified (Day 3 not started):** ChromaDB (`BAAI/bge-small-en-v1.5`, chapter-prefixed, validated against `bge-base-en-v1.5`) + BM25 hybrid retrieval, direct section lookup, `cited_by` related sections, out-of-corpus Act detector, Sec 2 definition boost, two-tier confidence gate (`HARD_LOW < 0.53`, `SOFT_LOW < 0.70 / overlap < 0.35`), `get_context(query, k=8)` for Day 3 LLM, CLI, and evaluation (`100%` hit@5, `95%` recall@5, `1.0` MRR; `48.5%` paraphrase recall@5 / `58.9%` recall@5+related).
 
 ## Daily Reports
 - [DAY1_REPORT.md](DAY1_REPORT.md) — Day 1 scaffold, PDF ingestion, schedule table extraction, verification, and test results.

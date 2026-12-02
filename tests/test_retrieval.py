@@ -81,6 +81,39 @@ def test_cited_by_reverse_map():
         assert citing_key.startswith(IT_ACT)
 
 
+def test_get_context_output_shape_with_stub():
+    from src.retrieval.search import LegalSearcher
+
+    sections = load_sections()
+    stub = object.__new__(LegalSearcher)
+    stub.sections = sections
+    stub.sections_by_key = {make_parent_key(s["act_name"], s["section_number"]): s for s in sections}
+    stub.cited_by = build_cited_by_map(sections)
+    stub.query_prefix = ""
+
+    # Stub search() for direct-lookup / hybrid shape without loading ML models
+    s43 = stub.sections_by_key[make_parent_key(IT_ACT, "43")]
+    s66 = stub.sections_by_key[make_parent_key(IT_ACT, "66")]
+    stub.search = lambda q, top_k=8: {
+        "query": q,
+        "confidence_tier": "SOFT_LOW",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 0.64,
+        "top_term_overlap": 0.25,
+        "results": [stub._format_result(s43, "hybrid", 0.03, s43["text"][:200], 0.64)],
+        "related_results": [{**stub._format_result(s66, "related", 0.0, s66["text"][:200], None), "related_to": f"{IT_ACT} Sec 43"}],
+    }
+
+    ctx = stub.get_context("someone broke into my laptop", k=8)
+    assert ctx["low_confidence_tier"] in ("HARD", "SOFT", "OK")
+    assert ctx["low_confidence_tier"] == "SOFT"
+    assert len(ctx["sections"]) == 1
+    assert len(ctx["related_sections"]) == 1
+    for item in ctx["sections"] + ctx["related_sections"]:
+        for key in ("act_name", "section_number", "text", "status", "status_note", "footnotes"):
+            assert key in item
+
+
 @pytest.mark.slow
 def test_searcher_direct_hybrid_definitions_and_out_of_corpus():
     from src.retrieval.search import LegalSearcher

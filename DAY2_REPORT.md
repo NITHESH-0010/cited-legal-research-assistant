@@ -137,3 +137,30 @@ Evaluated 12 plain-English paraphrase questions (derived from `sections.json`):
   - `HARD_LOW` (`out_of_corpus_act` OR `vec_sim < 0.56`): `0/37` in-scope false refusals (`+0.024` margin below `0.5842`), blocks 14/15 OOS queries without an LLM call.
   - `SOFT_LOW` (`0.56 <= vec_sim < 0.70` OR `term_overlap < 0.35`): routes borderline paraphrases and vocabulary-sharing OOS (`wifi brute force` at `0.5979`) to Day 3's LLM to decide.
   - `HIGH` (`vec_sim >= 0.70 AND term_overlap >= 0.35`).
+
+---
+
+## 11. Fix Round 3 (Paraphrase Miss Audit, `bge-base` Experiment, Gate Margin, `get_context`)
+
+### Step 1 & 2 — Paraphrase Set Miss Audit & Metrics (`bge-small`)
+- **Paraphrase Set (`n=12`):** `hit@5 = 11/12 (91.7%)`, `hit@8 = 11/12 (91.7%)`, **`recall@5 = 48.5%`**, `recall@8 = 52.6%`, **`recall@5 + related = 58.9%`**, `MRR = 0.5167`.
+- **Section-Title Set (`n=10`):** `hit@5 = 10/10 (100.0%)`, `hit@8 = 10/10 (100.0%)`, `recall@5 = 95.0%`, `recall@8 = 95.0%`, `recall@5 + related = 100.0%`, `MRR = 1.0000`.
+- **Miss classification on Paraphrase Set:** Most misses at top-8 are **ranking errors** on multi-section queries where colloquial wording doesn't match statutory phrasing (e.g., `para_3` misses IT `Sec 66` which cites `Sec 43` by number; `para_12` misses DPDP `Sec 27/33/Schedule` because `"ignores the data protection board's order"` matches procedural `Sec 23/18`; `para_11` misses `Sec 3/3A/5` because `"digital signature"` hits `Sec 41/36/37` certificate sections). One partial **expectation note**: `para_1` (`IT Sec 72A`) specifically requires breach of a *lawful contract* rather than general customer data leakage.
+
+### Step 3 — Embedding Model Experiment (`bge-small` vs. `bge-base-en-v1.5`)
+
+| Configuration | Index Size | Build Time | Sec-Title `hit@5 / rec@5 / MRR` | Paraphrase `hit@5 / rec@5 / rec@8 / MRR` | Gate `false_hard / OOS_miss` |
+|---|---:|---:|---|---|---|
+| `BAAI/bge-small-en-v1.5` (kept) | 3.83 MB | 18.62s | 100% / 95.0% / **1.0000** | **91.7%** / **48.5%** / 52.6% / **0.5167** | **0/37** / 1/15 |
+| `BAAI/bge-base-en-v1.5` (no prefix) | 4.02 MB | 130.46s | 100% / 95.0% / 0.9333 | 83.3% / 44.0% / **56.8%** / 0.4924 | 2/37 / 0/15 |
+| `BAAI/bge-base-en-v1.5` (+BGE prefix) | 4.02 MB | 130.46s | 100% / 95.0% / 0.9333 | 91.7% / 46.8% / **56.8%** / 0.5056 | 2/37 / 0/15 |
+
+- **Decision:** Kept `BAAI/bge-small-en-v1.5` (higher paraphrase `recall@5` and `MRR`, higher section-title `MRR`, 7x faster rebuild, and `0/37` false hard refusals). Added `EMBED_MODEL` and `EMBED_QUERY_PREFIX` to `.env.example`.
+
+### Step 4 — Gate Margin (`+0.05` safety margin)
+- Lowest legitimate (`in-scope + paraphrase`, `n=37`) `vec_sim` for `bge-small` is `0.5842` (`para_5`).
+- Set **`HARD_LOW_VEC_THRESHOLD = 0.53`** (`+0.054` margin below `0.5842`) and **`SOFT_LOW_VEC_THRESHOLD = 0.70`** (`+0.058` margin below calibration in-scope min `0.7578`), **`SOFT_LOW_OVERLAP_THRESHOLD = 0.35`**.
+- **Trade-off:** `0/37` legitimate queries are hard-refused; 3 non-Act OOS queries (`0.5393–0.5979`) enter `SOFT_LOW` for the Day 3 LLM to refuse rather than risking false hard refusals on paraphrases.
+
+### Step 5 — LLM Context API (`get_context(query, k=8)`)
+Added `LegalSearcher.get_context(query, k=8)` returning top-8 ranked sections + up to 3 related sections with full `text`, `status`, `status_note`, `footnotes`, and `low_confidence_tier` (`HARD` / `SOFT` / `OK`), verified with a fast stub unit test in `tests/test_retrieval.py`.
