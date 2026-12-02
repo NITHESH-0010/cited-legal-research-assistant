@@ -38,11 +38,16 @@ def short_act_label(act_name: str) -> str:
     return act_name
 
 
+def format_section_ref(section_number: str) -> str:
+    """Format a section or schedule reference without prepending 'Sec' to Schedules."""
+    if "schedule" in section_number.lower():
+        return section_number
+    return f"Sec {section_number}"
+
+
 def format_citation_id(act_name: str, section_number: str) -> str:
     label = short_act_label(act_name)
-    if "schedule" in section_number.lower():
-        return f"[{label}, {section_number}]"
-    return f"[{label}, Sec {section_number}]"
+    return f"[{label}, {format_section_ref(section_number)}]"
 
 
 def normalize_for_quote(text: str) -> str:

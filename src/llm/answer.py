@@ -137,6 +137,8 @@ def generate_answer(
             "citations": [],
             "citation_results": [],
             "validation_failures": [],
+            "warnings": [],
+            "attempts": [],
             "limitations": reason,
             "context": ctx,
         }
@@ -148,6 +150,7 @@ def generate_answer(
     retries = 0
     parsed: dict[str, Any] = {}
     val_report: dict[str, Any] = {"valid": False, "failures": [], "citation_results": []}
+    attempts: list[dict[str, Any]] = []
 
     for attempt in range(2):
         prompt_to_send = user_prompt
@@ -161,17 +164,56 @@ def generate_answer(
                 "or set answerable=false."
             )
         try:
-            raw = llm.complete(ANSWER_SYSTEM_PROMPT, prompt_to_send, json_mode=True)
+            raw = llm.complete(
+                ANSWER_SYSTEM_PROMPT,
+                prompt_to_send,
+                json_mode=True,
+                temperature=0.0,
+            )
             parsed = json.loads(raw)
             val_report = validate_answer(parsed, context_sections, searcher.sections_by_key)
+            if not val_report["valid"]:
+                attempt_label = "UNVERIFIED"
+            else:
+                attempt_label = "VERIFIED" if bool(parsed.get("answerable", False)) else "REFUSAL"
+            attempts.append(
+                {
+                    "attempt": attempt + 1,
+                    "raw": raw,
+                    "parsed": parsed,
+                    "label": attempt_label,
+                    "failures": list(val_report["failures"]),
+                    "warnings": list(val_report.get("warnings", [])),
+                }
+            )
             if val_report["valid"]:
                 break
             # Never cache answers that fail validation
-            llm.invalidate_cache(ANSWER_SYSTEM_PROMPT, prompt_to_send, json_mode=True)
+            llm.invalidate_cache(
+                ANSWER_SYSTEM_PROMPT,
+                prompt_to_send,
+                json_mode=True,
+                temperature=0.0,
+            )
         except LLMError as exc:
             # Provider call failed: do NOT retry-validate; return LLM_ERROR immediately
-            llm.invalidate_cache(ANSWER_SYSTEM_PROMPT, prompt_to_send, json_mode=True)
+            llm.invalidate_cache(
+                ANSWER_SYSTEM_PROMPT,
+                prompt_to_send,
+                json_mode=True,
+                temperature=0.0,
+            )
             err_msg = str(exc)
+            attempts.append(
+                {
+                    "attempt": attempt + 1,
+                    "raw": None,
+                    "parsed": None,
+                    "label": "LLM_ERROR",
+                    "failures": [err_msg],
+                    "warnings": [],
+                }
+            )
             return {
                 "query": query,
                 "tier": ctx["low_confidence_tier"],
@@ -179,21 +221,39 @@ def generate_answer(
                 "answerable": False,
                 "verification_status": "LLM_ERROR",
                 "error_reason": err_msg,
-                "retries": 0,
+                "retries": retries,
                 "answer": f"LLM call failed; showing retrieved sections below. ({err_msg})",
                 "citations": [],
                 "citation_results": [],
                 "validation_failures": [],
+                "warnings": [],
+                "attempts": attempts,
                 "limitations": err_msg,
                 "context": ctx,
             }
         except json.JSONDecodeError as exc:
-            llm.invalidate_cache(ANSWER_SYSTEM_PROMPT, prompt_to_send, json_mode=True)
+            llm.invalidate_cache(
+                ANSWER_SYSTEM_PROMPT,
+                prompt_to_send,
+                json_mode=True,
+                temperature=0.0,
+            )
             val_report = {
                 "valid": False,
                 "failures": [f"JSON parse error: {exc}"],
+                "warnings": [],
                 "citation_results": [],
             }
+            attempts.append(
+                {
+                    "attempt": attempt + 1,
+                    "raw": raw,
+                    "parsed": None,
+                    "label": "UNVERIFIED",
+                    "failures": list(val_report["failures"]),
+                    "warnings": [],
+                }
+            )
 
     if not val_report["valid"]:
         return {
@@ -207,6 +267,8 @@ def generate_answer(
             "citations": [],
             "citation_results": val_report.get("citation_results", []),
             "validation_failures": val_report["failures"],
+            "warnings": val_report.get("warnings", []),
+            "attempts": attempts,
             "limitations": "Validation failed after retry; showing retrieved sections instead.",
             "context": ctx,
         }
@@ -229,6 +291,7 @@ def generate_answer(
         "citation_results": val_report["citation_results"],
         "validation_failures": [],
         "warnings": val_report.get("warnings", []),
+        "attempts": attempts,
         "limitations": str(parsed.get("limitations", "")).strip(),
         "context": ctx,
     }

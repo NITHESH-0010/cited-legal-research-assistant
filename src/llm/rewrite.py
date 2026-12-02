@@ -51,7 +51,7 @@ def rewrite_and_retrieve(
     act_flag: str | None = None
 
     try:
-        raw = llm.complete(REWRITE_SYSTEM, query, json_mode=True)
+        raw = llm.complete(REWRITE_SYSTEM, query, json_mode=True, temperature=0.0)
         parsed = json.loads(raw)
         q_list = parsed.get("queries") or []
         rewritten_queries = [str(q).strip() for q in q_list if str(q).strip()][:3]

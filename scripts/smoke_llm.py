@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 from pathlib import Path
 
 from src.llm.answer import generate_answer
 from src.llm.client import LLMClient, LLMError
 from src.retrieval.search import LegalSearcher
+from src.validate.citations import format_citation_id
 
 CAL_PATH = Path("tests/calibration_queries.json")
 
@@ -30,12 +32,23 @@ def _load_oos_tax_query() -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run live LLM smoke test.")
     parser.add_argument("--show-answers", action="store_true", help="Print full answers, citations, and limitations")
-    parser.add_argument("--extra", action="store_true", help="Run 4 additional adversarial/edge questions")
+    parser.add_argument("--extra", action="store_true", help="Run 3 additional adversarial/edge questions")
+    parser.add_argument("--repeat", type=int, default=1, help="Repeat each selected question N times")
+    parser.add_argument("--no-cache", action="store_true", help="Disable LLM disk cache")
+    parser.add_argument(
+        "--only",
+        type=str,
+        default="",
+        help="Comma-separated 1-based question indices to run (e.g. 1,3,6,11)",
+    )
     args = parser.parse_args()
 
-    client = LLMClient()
+    client = LLMClient(use_cache=not args.no_cache)
     has_key = "yes" if bool(client._api_key) else "no"
-    print(f"Configured provider={client.provider}, model={client.model}, LLM_API_KEY set={has_key}")
+    print(
+        f"Configured provider={client.provider}, model={client.model}, "
+        f"LLM_API_KEY set={has_key}, use_cache={client.use_cache}"
+    )
     if client.provider == "mock" or not client._api_key:
         print(
             f"Skipping live smoke test: LLM_PROVIDER={client.provider!r} "
@@ -66,17 +79,48 @@ def main() -> None:
                 "What is the commencement date of the DPDP Act?",
                 "Which court cases have interpreted the duties of a data fiduciary?",
                 "Is section 43A of the IT Act still in force?",
-                _load_oos_tax_query(),
             ]
         )
 
+    indexed_questions = list(enumerate(questions, start=1))
+    if args.only.strip():
+        wanted = {int(tok.strip()) for tok in args.only.split(",") if tok.strip()}
+        indexed_questions = [(i, q) for i, q in indexed_questions if i in wanted]
+
     searcher = LegalSearcher()
+    if args.repeat > 1:
+        print(f"\n=== REPEAT BENCHMARK (N={args.repeat}, use_cache={client.use_cache}) ===")
+        for q_idx, q in indexed_questions:
+            print(f"\n[Q{q_idx}] {q}")
+            run1_answer: str | None = None
+            for r_idx in range(1, args.repeat + 1):
+                if r_idx > 1 or q_idx != indexed_questions[0][0]:
+                    # Keep well within free-tier RPM limits
+                    time.sleep(3.0)
+                before_calls = client.call_count
+                res = generate_answer(q, searcher=searcher, client=client, k=8)
+                calls_used = client.call_count - before_calls
+                cits = res["citation_results"]
+                valid_cnt = sum(1 for c in cits if c["valid"])
+                total_cnt = len(cits)
+                if r_idx == 1:
+                    run1_answer = res["answer"]
+                    identical = True
+                else:
+                    identical = res["answer"] == run1_answer
+                print(
+                    f"  Run {r_idx}: label={res['verification_status']} | "
+                    f"citations={valid_cnt}/{total_cnt} | identical_to_run_1={identical} | "
+                    f"retries={res['retries']} | calls={calls_used}"
+                )
+        return
+
     print(f"\n{'Question':<55} | {'Tier':<4} | {'Label':<10} | {'Ans':<5} | {'Val/Inv':<7} | {'Ret':<3} | {'Calls'}")
     print("-" * 106)
     failures: list[tuple[str, str]] = []
-    details: list[dict] = []
+    details: list[tuple[int, dict]] = []
 
-    for q in questions:
+    for q_idx, q in indexed_questions:
         before_calls = client.call_count
         res = generate_answer(q, searcher=searcher, client=client, k=8)
         calls_used = client.call_count - before_calls
@@ -90,7 +134,7 @@ def main() -> None:
         )
         if res.get("error_reason"):
             failures.append((q_short, res["error_reason"]))
-        details.append(res)
+        details.append((q_idx, res))
 
     if failures:
         print("\nSanitized LLM_ERROR reasons:")
@@ -99,7 +143,7 @@ def main() -> None:
 
     if args.show_answers:
         print("\n=== FULL ANSWERS & CITATIONS ===")
-        for idx, res in enumerate(details, 1):
+        for idx, res in details:
             print(f"\n[{idx}] Q: {res['query']}")
             print(f"    Tier: {res['tier']} | Label: {res['verification_status']} | Rewritten: {res['rewritten_queries']}")
             print(f"    Answer: {res['answer']}")
@@ -107,7 +151,19 @@ def main() -> None:
                 print("    Citations:")
                 for c in res["citation_results"]:
                     tag = "VALID" if c["valid"] else "INVALID"
-                    print(f"      - [{tag}] {c['act']}, Sec {c['section']} | quote={c['quote']!r}")
+                    cit_label = format_citation_id(c["act"], c["section"])
+                    print(f"      - [{tag}] {cit_label} | quote={c['quote']!r}")
+            if res.get("retries", 0) > 0 and res.get("attempts"):
+                print("    Attempt history:")
+                for att in res["attempts"]:
+                    print(f"      Attempt {att['attempt']} [{att['label']}]:")
+                    if att.get("failures"):
+                        for f in att["failures"]:
+                            print(f"        - failure: {f}")
+                    if att.get("warnings"):
+                        for w in att["warnings"]:
+                            print(f"        - warning: {w}")
+                    print(f"        - raw: {att['raw']}")
             if res.get("warnings"):
                 print("    Warnings:")
                 for w in res["warnings"]:

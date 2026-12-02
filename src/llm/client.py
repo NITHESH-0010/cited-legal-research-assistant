@@ -81,21 +81,35 @@ class LLMClient:
         scrubbed = re.sub(r"(Bearer\s+)[^\s\"']+", r"\1***", scrubbed, flags=re.IGNORECASE)
         return scrubbed
 
-    def _cache_path(self, system: str, user: str, json_mode: bool) -> Path:
-        payload = f"{self.provider}\0{self.model}\0{json_mode}\0{system}\0{user}"
+    def _cache_path(
+        self, system: str, user: str, json_mode: bool, temperature: float = 0.0
+    ) -> Path:
+        payload = f"{self.provider}\0{self.model}\0{json_mode}\0{float(temperature)}\0{system}\0{user}"
         digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
         return self.cache_dir / f"{digest}.json"
 
-    def invalidate_cache(self, system: str, user: str, json_mode: bool = False) -> None:
+    def invalidate_cache(
+        self,
+        system: str,
+        user: str,
+        json_mode: bool = False,
+        temperature: float = 0.0,
+    ) -> None:
         """Remove a cached entry (e.g. if downstream JSON/citation validation failed)."""
-        cpath = self._cache_path(system, user, json_mode)
+        cpath = self._cache_path(system, user, json_mode, temperature=temperature)
         if cpath.exists():
             cpath.unlink()
 
-    def complete(self, system: str, user: str, json_mode: bool = False) -> str:
+    def complete(
+        self,
+        system: str,
+        user: str,
+        json_mode: bool = False,
+        temperature: float = 0.0,
+    ) -> str:
         """Generate a completion with disk caching and retry/backoff."""
         if self.use_cache:
-            cpath = self._cache_path(system, user, json_mode)
+            cpath = self._cache_path(system, user, json_mode, temperature=temperature)
             if cpath.exists():
                 data = json.loads(cpath.read_text(encoding="utf-8"))
                 return data["text"]
@@ -110,11 +124,11 @@ class LLMClient:
         for attempt in range(self.max_retries + 1):
             try:
                 self.call_count += 1
-                text = self._dispatch(system, user, json_mode)
+                text = self._dispatch(system, user, json_mode, temperature=temperature)
                 # Never cache empty responses
                 if self.use_cache and text and text.strip():
                     self.cache_dir.mkdir(parents=True, exist_ok=True)
-                    cpath = self._cache_path(system, user, json_mode)
+                    cpath = self._cache_path(system, user, json_mode, temperature=temperature)
                     cpath.write_text(
                         json.dumps({"provider": self.provider, "model": self.model, "text": text}),
                         encoding="utf-8",
@@ -123,7 +137,11 @@ class LLMClient:
             except Exception as exc:
                 last_exc = exc
                 if attempt < self.max_retries:
-                    time.sleep(min(2.0 ** attempt, 8.0))
+                    msg_lower = str(exc).lower()
+                    if "429" in msg_lower or "resource_exhausted" in msg_lower or "rate" in msg_lower:
+                        time.sleep(min(15.0 * (attempt + 1), 45.0))
+                    else:
+                        time.sleep(min(2.0 ** attempt, 8.0))
                 else:
                     break
 
@@ -135,15 +153,17 @@ class LLMClient:
             detail = "UnknownError"
         raise LLMError(f"LLM call failed ({self.provider}/{self.model}): {detail}")
 
-    def _dispatch(self, system: str, user: str, json_mode: bool) -> str:
+    def _dispatch(
+        self, system: str, user: str, json_mode: bool, temperature: float = 0.0
+    ) -> str:
         if self.provider == "mock":
             return self._call_mock(system, user, json_mode)
         if self.provider == "gemini":
-            return self._call_gemini(system, user, json_mode)
+            return self._call_gemini(system, user, json_mode, temperature=temperature)
         if self.provider == "anthropic":
-            return self._call_anthropic(system, user, json_mode)
+            return self._call_anthropic(system, user, json_mode, temperature=temperature)
         if self.provider == "openai":
-            return self._call_openai(system, user, json_mode)
+            return self._call_openai(system, user, json_mode, temperature=temperature)
         raise LLMError(f"Unsupported provider: {self.provider}")
 
     def _call_mock(self, system: str, user: str, json_mode: bool) -> str:
@@ -171,14 +191,16 @@ class LLMClient:
             }
         )
 
-    def _call_gemini(self, system: str, user: str, json_mode: bool) -> str:
+    def _call_gemini(
+        self, system: str, user: str, json_mode: bool, temperature: float = 0.0
+    ) -> str:
         from google import genai
         from google.genai import types
 
         client = genai.Client(api_key=self._api_key)
         cfg_kwargs: dict[str, Any] = {
             "system_instruction": system,
-            "temperature": 0.0,
+            "temperature": float(temperature),
         }
         if json_mode:
             cfg_kwargs["response_mime_type"] = "application/json"
@@ -189,7 +211,9 @@ class LLMClient:
         )
         return (resp.text or "").strip()
 
-    def _call_anthropic(self, system: str, user: str, json_mode: bool) -> str:
+    def _call_anthropic(
+        self, system: str, user: str, json_mode: bool, temperature: float = 0.0
+    ) -> str:
         import anthropic
 
         client = anthropic.Anthropic(api_key=self._api_key, timeout=self.timeout)
@@ -199,19 +223,21 @@ class LLMClient:
         resp = client.messages.create(
             model=self.model,
             max_tokens=1500,
-            temperature=0.0,
+            temperature=float(temperature),
             system=system,
             messages=[{"role": "user", "content": prompt_user}],
         )
         return "".join(getattr(b, "text", "") for b in resp.content).strip()
 
-    def _call_openai(self, system: str, user: str, json_mode: bool) -> str:
+    def _call_openai(
+        self, system: str, user: str, json_mode: bool, temperature: float = 0.0
+    ) -> str:
         from openai import OpenAI
 
         client = OpenAI(api_key=self._api_key, timeout=self.timeout)
         kwargs: dict[str, Any] = {
             "model": self.model,
-            "temperature": 0.0,
+            "temperature": float(temperature),
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},

@@ -11,6 +11,7 @@ import argparse
 from src.llm.answer import build_llm_context, generate_answer
 from src.llm.client import get_default_client
 from src.retrieval.search import LegalSearcher
+from src.validate.citations import format_citation_id, format_section_ref
 
 
 def main() -> None:
@@ -36,12 +37,25 @@ def main() -> None:
         print("Citations:")
         for c in res["citation_results"]:
             status_tag = "VALID" if c["valid"] else "INVALID"
-            print(f"  - [{status_tag}] {c['act']}, Sec {c['section']} ({c['reason']})")
+            cit_label = format_citation_id(c["act"], c["section"])
+            print(f"  - [{status_tag}] {cit_label} ({c['reason']})")
             print(f"    quote: {c['quote']!r}")
     elif res["validation_failures"]:
         print("Validation failures:")
         for f in res["validation_failures"]:
             print(f"  - {f}")
+
+    if res.get("retries", 0) > 0 and res.get("attempts"):
+        print("\nAttempt history:")
+        for att in res["attempts"]:
+            print(f"  Attempt {att['attempt']} [{att['label']}]:")
+            if att.get("failures"):
+                for f in att["failures"]:
+                    print(f"    - failure: {f}")
+            if att.get("warnings"):
+                for w in att["warnings"]:
+                    print(f"    - warning: {w}")
+            print(f"    - raw: {att['raw']}")
 
     if res.get("warnings"):
         print("\nWarnings:")
@@ -54,10 +68,12 @@ def main() -> None:
     ctx = res["context"]
     print("\nSources used:")
     for r in ctx["sections"]:
-        print(f"  - {r['act_name']} | Sec {r['section_number']} — {r['section_title']} ({r['status']}, {r['match_type']})")
+        sec_ref = format_section_ref(r["section_number"])
+        print(f"  - {r['act_name']} | {sec_ref} — {r['section_title']} ({r['status']}, {r['match_type']})")
     for r in ctx.get("related_sections", []):
+        sec_ref = format_section_ref(r["section_number"])
         extra = f", amended_by target={r.get('amended_target')}" if r.get("amended_by") else ""
-        print(f"  - [related] {r['act_name']} | Sec {r['section_number']} — {r['section_title']} ({r['status']}{extra})")
+        print(f"  - [related] {r['act_name']} | {sec_ref} — {r['section_title']} ({r['status']}{extra})")
 
     if args.show_context:
         print("\n--- FULL CONTEXT ---")

@@ -242,7 +242,7 @@ def test_cache_hit_json_mode_and_failures(tmp_path: Path):
     assert len(list(tmp_path.glob("*.json"))) == 2
 
     err_client = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=True, max_retries=0)
-    err_client._dispatch = lambda s, u, j: (_ for _ in ()).throw(RuntimeError("rate limit"))
+    err_client._dispatch = lambda s, u, j, temperature=0.0: (_ for _ in ()).throw(RuntimeError("rate limit"))
     try:
         err_client.complete("sys3", "fail prompt", json_mode=True)
     except LLMError:
@@ -326,7 +326,7 @@ def test_llm_error_label_and_no_retry_validate(tmp_path: Path):
         "related_sections": [],
     }
     client = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, max_retries=0)
-    client._dispatch = lambda s, u, j: (_ for _ in ()).throw(ConnectionError("upstream 503"))
+    client._dispatch = lambda s, u, j, temperature=0.0: (_ for _ in ()).throw(ConnectionError("upstream 503"))
     res = generate_answer("section 43A", searcher=stub, client=client)
     assert res["verification_status"] == "LLM_ERROR"
     assert res["retries"] == 0
@@ -338,7 +338,7 @@ def test_llm_error_label_and_no_retry_validate(tmp_path: Path):
 def test_api_key_scrubbed_from_errors_and_cache(tmp_path: Path):
     fake_key = "AIzaFakeSecretKey12345"
     client = LLMClient(provider="gemini", api_key=fake_key, cache_dir=tmp_path, use_cache=True, max_retries=0)
-    client._dispatch = lambda s, u, j: (_ for _ in ()).throw(
+    client._dispatch = lambda s, u, j, temperature=0.0: (_ for _ in ()).throw(
         RuntimeError(f"HTTP 403 for https://example.com?key={fake_key}&alt=json with {fake_key}")
     )
     err_text = ""
@@ -353,7 +353,7 @@ def test_api_key_scrubbed_from_errors_and_cache(tmp_path: Path):
 
     # Even on a successful cached call, the API key is never written to cache files
     ok_client = LLMClient(provider="gemini", api_key=fake_key, cache_dir=tmp_path, use_cache=True)
-    ok_client._dispatch = lambda s, u, j: '{"ok": true}'
+    ok_client._dispatch = lambda s, u, j, temperature=0.0: '{"ok": true}'
     ok_client.complete("sys", "usr", json_mode=True)
     for f in tmp_path.glob("*.json"):
         assert fake_key not in f.read_text(encoding="utf-8")
@@ -402,3 +402,78 @@ def test_validator_warns_on_not_stated_sentence_with_citation():
     )
     assert res["valid"] is True
     assert any("not stated" in w for w in res["warnings"])
+
+
+def test_attempt_history_recorded_on_retry(tmp_path: Path):
+    sec_map, secs = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    quote_43a = _eight_word_verbatim(s43a["text"])
+    stub = _make_stub_searcher(secs)
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "OK",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 1.0,
+        "top_term_overlap": 1.0,
+        "sections": [{**s43a, "match_type": "direct", "score": 1.0, "vector_similarity": 1.0}],
+        "related_sections": [],
+    }
+    bad_raw = json.dumps(
+        {
+            "answerable": True,
+            "answer": "Section 43A imposes compensation [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": "fabricated quote not in section"}],
+            "limitations": "",
+        }
+    )
+    good_raw = json.dumps(
+        {
+            "answerable": True,
+            "answer": "Section 43A imposes compensation [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": quote_43a}],
+            "limitations": "",
+        }
+    )
+    client = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=True, mock_responses=[bad_raw, good_raw])
+    res = generate_answer("section 43A", searcher=stub, client=client)
+    assert res["verification_status"] == "VERIFIED"
+    assert res["retries"] == 1
+    assert len(res["attempts"]) == 2
+    assert res["attempts"][0]["label"] == "UNVERIFIED"
+    assert res["attempts"][0]["raw"] == bad_raw
+    assert any("not found verbatim" in f for f in res["attempts"][0]["failures"])
+    assert res["attempts"][1]["label"] == "VERIFIED"
+    assert res["attempts"][1]["raw"] == good_raw
+
+
+def test_citation_count_and_schedule_display():
+    from src.validate.citations import format_citation_id, format_section_ref
+
+    assert format_citation_id(DPDP_ACT, "Schedule") == "[DPDP Act, Schedule]"
+    assert format_section_ref("Schedule") == "Schedule"
+    assert format_section_ref("43A") == "Sec 43A"
+
+    sec_map, _ = _sections_map()
+    sched = sec_map[make_parent_key(DPDP_ACT, "Schedule")]
+    q_sched = _eight_word_verbatim(sched["text"])
+    res = validate_answer(
+        {
+            "answerable": True,
+            "answer": "Penalties are listed in the Schedule [DPDP Act, Schedule].",
+            "citations": [
+                {"act": "DPDP Act", "section": "Schedule", "quote": q_sched},
+                {"act": "DPDP Act", "section": "Schedule", "quote": q_sched},
+            ],
+        },
+        [sched],
+        sec_map,
+    )
+    assert res["valid"] is True
+    assert len(res["citation_results"]) == 2
+
+
+def test_temperature_included_in_cache_key(tmp_path: Path):
+    client = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=True)
+    client.complete("sys", "same prompt", json_mode=True, temperature=0.0)
+    client.complete("sys", "same prompt", json_mode=True, temperature=0.7)
+    assert len(list(tmp_path.glob("*.json"))) == 2
