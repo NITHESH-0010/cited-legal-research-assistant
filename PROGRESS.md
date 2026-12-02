@@ -1,5 +1,23 @@
 # PROGRESS
 
+## CURRENT STATE (read this first)
+- **Status:** Day 2 complete, Day 3 not started
+- **Last commit:** `af6d1d5` (2026-12-02 11:29:18 +0530)
+- **Done:**
+  - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
+  - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
+- **Key numbers:**
+  - Tests: `13 passed, 2 deselected in 0.44s` (fast `pytest -v`), `15` total (`pytest -m "slow or not slow" -v`)
+  - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
+  - Paraphrase eval (`n=12`): `hit@5 = 91.7%`, `recall@5 = 48.5%`, `recall@5+related = 58.9%`
+  - Gate (`src/retrieval/config.py`): `HARD_LOW < 0.53` (or out-of-corpus Act), `SOFT_LOW < 0.70` or `overlap < 0.35`
+- **Public interfaces for Day 3:**
+  - `LegalSearcher().get_context(query, k=8)` (`src/retrieval/search.py`) -> `sections`, `related_sections`, `low_confidence_tier` (`HARD`/`SOFT`/`OK`)
+  - CLI: `python -m src.retrieval.build_index`, `python -m src.retrieval.cli "q"`, `python -m src.retrieval.evaluate_retrieval`
+  - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
+- **Open issues:** IT Sec 43A vs DPDP Sec 44(2)(a) commencement not in corpus; paraphrase `recall@5` is `48.5%` (use `k=8` + `related`)
+- **Next action:** Day 3 LLM generation wrapper, `[Act, Sec N]` citation format, and citation validator
+
 ## Current status
 - Day: 2 complete, Day 3 not started
 - Last updated: 2026-12-02 10:42 IST
@@ -46,6 +64,7 @@
 | 2026-12-02 10:52 IST | Day 2 fix round 1: calibrated low-confidence gate (T1=0.70, T2=0.35 on 40 queries), added out-of-corpus Act detector, Sec 2 definition boost, lazy ML imports (fast pytest 0.31s, full 23.34s, 13/13 passed), re-ran eval (10/10 hit@5, 2/2 OOS) | src/retrieval/config.py, src/retrieval/query_utils.py, src/retrieval/search.py, src/retrieval/cli.py, src/retrieval/calibrate.py, tests/calibration_queries.json, tests/test_retrieval.py, DAY2_REPORT.md, README.md, PROGRESS.md | Done |
 | 2026-12-02 11:09 IST | Day 2 fix round 2: added chapter prefix & rebuilt index, added cited_by related sections (max 3), added recall@5 & MRR, created 12-query paraphrase_queries.json (48.5% recall@5), calibrated two-tier gate (HARD_LOW < 0.56, SOFT_LOW < 0.70 / overlap < 0.35), updated DAY2_REPORT.md & README.md | src/retrieval/units.py, src/retrieval/config.py, src/retrieval/query_utils.py, src/retrieval/search.py, src/retrieval/cli.py, src/retrieval/evaluate_retrieval.py, tests/paraphrase_queries.json, tests/test_retrieval.py, DAY2_REPORT.md, README.md, PROGRESS.md | Done |
 | 2026-12-02 11:29 IST | Day 2 fix round 3: audited 12 paraphrase misses & recall@5+rel (58.9%), benchmarked bge-base-en-v1.5 (kept bge-small), widened HARD_LOW to 0.53 (+0.054 margin), added get_context(query, k=8) + stub test, updated DAY2_REPORT.md & README.md | .env.example, src/retrieval/config.py, src/retrieval/search.py, tests/test_retrieval.py, DAY2_REPORT.md, README.md, PROGRESS.md | Done |
+| 2026-12-02 15:52 IST | Docs: added CURRENT STATE block (<30 lines) to PROGRESS.md and updated PLAN.md Section 7 rules 10-12 | PLAN.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |

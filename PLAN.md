@@ -87,6 +87,9 @@ instead of guessing.
    record it under Open issues in PROGRESS.md and tell me.
 10. Daily report: at the end of each day's work, create or update
     DAYN_REPORT.md (N = day number) in plain English, using only real
-    results. Update the README status section. Commit and push.
-11. Finish every task reply with git status and git log -1 --oneline.
+    results. DAYN_REPORT.md must exist before the next day starts.
+    Update the README status section. Commit and push.
+11. On every commit, update the CURRENT STATE block in PROGRESS.md so
+    it matches the repo. Keep it under 30 lines.
+12. Finish every task reply with git status and git log -1 --oneline.
     Never leave unpushed work.
