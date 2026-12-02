@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import argparse
 
-from src.retrieval.search import LOW_CONFIDENCE_THRESHOLD, LegalSearcher
+from src.retrieval.config import LOW_CONFIDENCE_OVERLAP_THRESHOLD, LOW_CONFIDENCE_VEC_THRESHOLD
+from src.retrieval.search import LegalSearcher
 
 
 def main() -> None:
@@ -34,7 +35,12 @@ def main() -> None:
     print(f"\nQuery: {resp['query']}")
     if resp["act_filter"]:
         print(f"Act filter: {resp['act_filter']}")
-    print(f"Best vector similarity: {resp['best_vector_similarity']} (threshold={LOW_CONFIDENCE_THRESHOLD})")
+    if resp.get("out_of_corpus_act"):
+        print(f"Out-of-corpus Act detected: {resp['out_of_corpus_act']}")
+    print(
+        f"Best vector similarity: {resp['best_vector_similarity']} (threshold={LOW_CONFIDENCE_VEC_THRESHOLD}) | "
+        f"Top term overlap: {resp.get('top_term_overlap')} (threshold={LOW_CONFIDENCE_OVERLAP_THRESHOLD})"
+    )
     if resp["low_confidence"]:
         print("[WARNING] LOW CONFIDENCE: query may be outside the scope of the provided Acts.")
     print("-" * 72)

@@ -11,7 +11,7 @@ Every claim is backed by an exact section citation and quoted text from the sour
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
 ## Current Status
-- **Day 2 Complete (Day 3 not started):** ChromaDB (`BAAI/bge-small-en-v1.5`) + BM25 hybrid retrieval, direct section lookup, CLI, and evaluation (`10/10` in-scope hit@5; `11/11` pytest passing) are complete.
+- **Day 2 Complete and Calibrated (Day 3 not started):** ChromaDB (`BAAI/bge-small-en-v1.5`) + BM25 hybrid retrieval, direct section lookup, out-of-corpus Act detector, Sec 2 definition boost, calibrated low-confidence gate (`T1=0.70, T2=0.35`, first layer ahead of Day 3 LLM/validator), CLI, evaluation (`10/10` in-scope hit@5; `2/2` OOS), and `13/13` `pytest` checks (`0.31s` fast suite) are complete.
 
 ## Daily Reports
 - [DAY1_REPORT.md](DAY1_REPORT.md) — Day 1 scaffold, PDF ingestion, schedule table extraction, verification, and test results.

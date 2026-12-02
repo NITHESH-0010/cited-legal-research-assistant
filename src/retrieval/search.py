@@ -1,6 +1,7 @@
-"""Hybrid legal retrieval: direct section lookup + ChromaDB vector + BM25 RRF.
+"""Hybrid legal retrieval: direct lookup + ChromaDB vector + BM25 RRF + definition boost.
 
-All results are returned at the parent SECTION level, never unit level.
+Heavy ML imports (chromadb, sentence_transformers) are loaded lazily inside
+LegalSearcher.__init__ so unit tests run in < 1s.
 """
 
 from __future__ import annotations
@@ -8,102 +9,43 @@ from __future__ import annotations
 import json
 import os
 import pickle
-import re
-from pathlib import Path
 from typing import Any
 
-import chromadb
 from dotenv import load_dotenv
 
-from src.retrieval.build_index import (
-    BM25_PATH,
-    CHROMA_DIR,
-    COLLECTION_NAME,
-    DEFAULT_EMBED_MODEL,
-    MANIFEST_PATH,
-    load_embed_model,
+from src.retrieval.config import (
+    CANDIDATE_POOL_N,
+    DPDP_ACT,
+    IT_ACT,
+    LOW_CONFIDENCE_OVERLAP_THRESHOLD,
+    LOW_CONFIDENCE_VEC_THRESHOLD,
+    RRF_K,
+)
+from src.retrieval.query_utils import (
+    compute_term_overlap,
+    detect_act_filter,
+    detect_out_of_corpus_act,
+    is_definition_query,
+    parse_direct_mentions,
     tokenize_bm25,
 )
 from src.retrieval.units import SECTIONS_PATH, load_sections, make_parent_key
-
-# Cosine similarity threshold below which semantic results are flagged low-confidence.
-# Tuned for BAAI/bge-small-en-v1.5 normalized embeddings (1 - cosine_distance).
-LOW_CONFIDENCE_THRESHOLD = 0.55
-
-RRF_K = 60
-CANDIDATE_POOL_N = 20
-
-IT_ACT = "Information Technology Act, 2000"
-DPDP_ACT = "Digital Personal Data Protection Act, 2023"
-
-# Direct section mention patterns:
-#   "section 43A", "sec. 66", "s. 8(1)(j)", "sections 66 and 66A"
-DIRECT_SEC_RE = re.compile(
-    r"\b(?:sections?|secs?\.?|s\.)\s*(\d+[A-Z]?)(?:\([a-z0-9]+\))*",
-    re.IGNORECASE,
-)
-# Also catch "sections 66 and 66A" / "sections 6, 7 and 8"
-MULTI_SEC_RE = re.compile(
-    r"\bsections?\s+(\d+[A-Z]?(?:\s*(?:,|and|or)\s*\d+[A-Z]?)+)",
-    re.IGNORECASE,
-)
-SCHEDULE_MENTION_RE = re.compile(
-    r"\b(?:(first|second|third|fourth)\s+schedule|the\s+schedule|dpdp\s+schedule)\b",
-    re.IGNORECASE,
-)
-
-
-def detect_act_filter(query: str, act_flag: str | None = None) -> str | None:
-    """Detect whether the query or CLI flag restricts search to a specific Act."""
-    if act_flag:
-        flag = act_flag.strip().lower()
-        if flag in ("it", "it_act", "it2000"):
-            return IT_ACT
-        if flag in ("dpdp", "dpdp2023"):
-            return DPDP_ACT
-
-    q = query.lower()
-    has_it = bool(re.search(r"\bit\s+act\b|\binformation\s+technology\b", q))
-    has_dpdp = bool(re.search(r"\bdpdp\b|\bdigital\s+personal\s+data\b", q))
-    if has_it and not has_dpdp:
-        return IT_ACT
-    if has_dpdp and not has_it:
-        return DPDP_ACT
-    return None
-
-
-def parse_direct_mentions(query: str) -> list[str]:
-    """Extract explicit section or schedule numbers from a query string."""
-    mentions: list[str] = []
-    seen: set[str] = set()
-
-    def add(val: str) -> None:
-        norm = val.upper() if re.match(r"^\d+[a-z]+$", val, re.I) else val
-        if norm not in seen:
-            seen.add(norm)
-            mentions.append(norm)
-
-    for m in MULTI_SEC_RE.finditer(query):
-        for tok in re.findall(r"\d+[A-Z]?", m.group(1), re.IGNORECASE):
-            add(tok)
-
-    for m in DIRECT_SEC_RE.finditer(query):
-        add(m.group(1))
-
-    for m in SCHEDULE_MENTION_RE.finditer(query):
-        ordinal = m.group(1)
-        if ordinal:
-            add(f"{ordinal.capitalize()} Schedule")
-        else:
-            add("Schedule")
-
-    return mentions
 
 
 class LegalSearcher:
     """Stateful searcher holding sections, ChromaDB collection, BM25 index, and embedder."""
 
     def __init__(self) -> None:
+        import chromadb
+        from src.retrieval.build_index import (
+            BM25_PATH,
+            CHROMA_DIR,
+            COLLECTION_NAME,
+            DEFAULT_EMBED_MODEL,
+            MANIFEST_PATH,
+            load_embed_model,
+        )
+
         load_dotenv()
         self.sections = load_sections(SECTIONS_PATH)
         self.sections_by_key: dict[str, dict[str, Any]] = {
@@ -176,6 +118,50 @@ class LegalSearcher:
                 )
         return results
 
+    def _best_definition_result(
+        self,
+        q_emb: list[float],
+        q_tokens: list[str],
+        target_acts: list[str],
+    ) -> dict[str, Any] | None:
+        """Find the best-matching Section 2 unit across target_acts."""
+        def_keys = [make_parent_key(act, "2") for act in target_acts]
+        def_unit_indices = [
+            idx for idx, u in enumerate(self.units) if u["parent_key"] in def_keys
+        ]
+        if not def_unit_indices:
+            return None
+
+        bm25_scores = self.bm25.get_scores(q_tokens) if q_tokens else [0.0] * len(self.units)
+        chroma_res = self.collection.query(
+            query_embeddings=[q_emb],
+            n_results=len(def_unit_indices),
+            where={"section_number": "2"},
+            include=["distances"],
+        )
+        vec_sims = {
+            uid: (1.0 - dist)
+            for uid, dist in zip(
+                chroma_res["ids"][0] if chroma_res["ids"] else [],
+                chroma_res["distances"][0] if chroma_res["distances"] else [],
+            )
+        }
+
+        best_idx = max(
+            def_unit_indices,
+            key=lambda idx: vec_sims.get(self.units[idx]["unit_id"], 0.0) + 0.02 * float(bm25_scores[idx]),
+        )
+        best_u = self.units[best_idx]
+        sec = self.sections_by_key[best_u["parent_key"]]
+        vsim = vec_sims.get(best_u["unit_id"], 0.0)
+        return self._format_result(
+            sec=sec,
+            match_type="definition",
+            score=vsim,
+            snippet=best_u["unit_text"].strip(),
+            vector_similarity=vsim,
+        )
+
     def search(
         self,
         query: str,
@@ -183,10 +169,23 @@ class LegalSearcher:
         act: str | None = None,
         include_omitted: bool = False,
     ) -> dict[str, Any]:
-        """Run direct lookup first; fall back to hybrid (Chroma + BM25 RRF) search."""
+        """Run out-of-corpus check, direct lookup, hybrid RRF, and definition boost."""
         if top_k is None:
             top_k = int(os.getenv("TOP_K", "5"))
         act_filter = detect_act_filter(query, act_flag=act)
+        out_of_corpus = detect_out_of_corpus_act(query)
+
+        # Fix 3: Out-of-corpus Act mentioned without an explicit corpus Act filter
+        if out_of_corpus and act_filter is None:
+            return {
+                "query": query,
+                "act_filter": None,
+                "out_of_corpus_act": out_of_corpus,
+                "low_confidence": True,
+                "best_vector_similarity": 0.0,
+                "top_term_overlap": 0.0,
+                "results": [],
+            }
 
         # a) Direct section lookup
         mentions = parse_direct_mentions(query)
@@ -195,8 +194,10 @@ class LegalSearcher:
             return {
                 "query": query,
                 "act_filter": act_filter,
+                "out_of_corpus_act": None,
                 "low_confidence": False,
                 "best_vector_similarity": 1.0,
+                "top_term_overlap": 1.0,
                 "results": direct_results[:top_k],
             }
 
@@ -225,7 +226,6 @@ class LegalSearcher:
 
         best_vec_sim = max(vec_sims.values()) if vec_sims else 0.0
 
-        # BM25 top-N (filtered by act_filter & include_omitted)
         q_tokens = tokenize_bm25(query)
         bm25_scores = self.bm25.get_scores(q_tokens) if q_tokens else [0.0] * len(self.units)
         bm25_ranked_indices = sorted(
@@ -246,14 +246,12 @@ class LegalSearcher:
             if len(bm25_ids) >= CANDIDATE_POOL_N:
                 break
 
-        # Reciprocal Rank Fusion at unit level
         unit_rrf: dict[str, float] = {}
         for rank, uid in enumerate(vec_ids, start=1):
             unit_rrf[uid] = unit_rrf.get(uid, 0.0) + 1.0 / (RRF_K + rank)
         for rank, uid in enumerate(bm25_ids, start=1):
             unit_rrf[uid] = unit_rrf.get(uid, 0.0) + 1.0 / (RRF_K + rank)
 
-        # Aggregate to SECTION level: best unit score per parent_key
         best_per_section: dict[str, tuple[float, str, float | None]] = {}
         for uid, score in unit_rrf.items():
             u = self.units_by_id[uid]
@@ -282,11 +280,42 @@ class LegalSearcher:
                 )
             )
 
-        low_confidence = best_vec_sim < LOW_CONFIDENCE_THRESHOLD
+        # Fix 4: Definition query boost (ensure best-matching Sec 2 is within top 3)
+        if is_definition_query(query) and top_k >= 2:
+            target_acts = [act_filter] if act_filter else (
+                [results[0]["act_name"]] if results else [IT_ACT, DPDP_ACT]
+            )
+            def_res = self._best_definition_result(q_emb, q_tokens, target_acts)
+            if def_res is not None:
+                def_key = make_parent_key(def_res["act_name"], "2")
+                existing_idx = next(
+                    (
+                        i
+                        for i, r in enumerate(results)
+                        if make_parent_key(r["act_name"], r["section_number"]) == def_key
+                    ),
+                    None,
+                )
+                if existing_idx is not None and existing_idx < 3:
+                    results[existing_idx]["match_type"] = "definition"
+                else:
+                    if existing_idx is not None:
+                        results.pop(existing_idx)
+                    insert_pos = min(1, len(results))
+                    results.insert(insert_pos, def_res)
+                    results = results[:top_k]
+
+        top_overlap = compute_term_overlap(query, results[0]["text"]) if results else 0.0
+        low_confidence = (
+            best_vec_sim < LOW_CONFIDENCE_VEC_THRESHOLD
+            or top_overlap < LOW_CONFIDENCE_OVERLAP_THRESHOLD
+        )
         return {
             "query": query,
             "act_filter": act_filter,
+            "out_of_corpus_act": None,
             "low_confidence": low_confidence,
             "best_vector_similarity": round(best_vec_sim, 4),
+            "top_term_overlap": round(top_overlap, 4),
             "results": results,
         }

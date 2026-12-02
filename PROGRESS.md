@@ -43,6 +43,7 @@
 | 2026-12-02 10:18 IST | Day 1 close-out: ran final verification & regression checks, created DAY1_REPORT.md, updated README.md and .gitignore to track data/processed/sections.json | DAY1_REPORT.md, README.md, .gitignore, data/processed/sections.json, PROGRESS.md | Done |
 | 2026-12-02 10:25 IST | Day 1 final verification + setup: full-field regression diff vs e91b10e (0 unexplained), bracket audit, pytest.ini slow marker (0.26s fast / full suite), added git automation rules 9-11 to PLAN.md, updated DAY1_REPORT.md and README.md | PLAN.md, pytest.ini, tests/test_ingest.py, DAY1_REPORT.md, README.md, PROGRESS.md | Done |
 | 2026-12-02 10:42 IST | Day 2: built boundary-aware retrieval units (246 units), ChromaDB (BAAI/bge-small-en-v1.5) + BM25 index, hybrid RRF + direct lookup search & CLI, evaluation (10/10 hit@5, 1/2 OOS), tests (11/11), DAY2_REPORT.md | .env.example, .gitignore, src/retrieval/units.py, src/retrieval/build_index.py, src/retrieval/search.py, src/retrieval/cli.py, src/retrieval/evaluate_retrieval.py, tests/retrieval_cases.json, tests/test_retrieval.py, DAY2_REPORT.md, README.md, PROGRESS.md | Done |
+| 2026-12-02 10:52 IST | Day 2 fix round 1: calibrated low-confidence gate (T1=0.70, T2=0.35 on 40 queries), added out-of-corpus Act detector, Sec 2 definition boost, lazy ML imports (fast pytest 0.31s, full 23.34s, 13/13 passed), re-ran eval (10/10 hit@5, 2/2 OOS) | src/retrieval/config.py, src/retrieval/query_utils.py, src/retrieval/search.py, src/retrieval/cli.py, src/retrieval/calibrate.py, tests/calibration_queries.json, tests/test_retrieval.py, DAY2_REPORT.md, README.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
@@ -58,6 +59,8 @@
 | 2026-12-02 | Mandate git add/commit/push to origin main after every completed task (PLAN.md rules 9-11) | Ensures all verified progress, daily reports, and README updates are backed up on GitHub without unpushed work |
 | 2026-12-02 | Split long sections (>1200 chars) at sub-section/clause/item boundaries into 246 retrieval units for indexing only, aggregating back to parent section for results/citations | Differs from PLAN.md ("never fixed size"); improves vector/BM25 precision on 8,700-char definitions/schedules while keeping citations strictly section-level |
 | 2026-12-02 | Set LOW_CONFIDENCE_THRESHOLD = 0.55 on BAAI/bge-small-en-v1.5 cosine similarity | Flags clearly unrelated queries (e.g. cooking at 0.4211) while keeping constant tunable in search.py |
+| 2026-12-02 | Calibrate combined low-confidence gate to vec_sim < 0.70 OR term_overlap < 0.35 (in src/retrieval/config.py) + out-of-corpus Act detector | 0/25 false refusals with +0.06 vec_sim / +0.15 overlap margin; catches 14/15 OOS on semantics/overlap and remaining adjacent-law OOS via Act detector |
+| 2026-12-02 | Lazy-import chromadb and sentence_transformers inside LegalSearcher.__init__ | Reduces fast unit-test pytest run from 11.57s to 0.31s |
 
 ## Open issues / blockers
 - **IT Act Sec 43A vs DPDP Sec 44(2)(a):** IT Act PDF shows Sec 43A as in-force, while DPDP Sec 44(2)(a) states "section 43A shall be omitted" (commencement notification status is not in the corpus).

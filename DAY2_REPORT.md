@@ -63,3 +63,40 @@ Build the hybrid retrieval layer over the 174 parsed legal chunks in `data/proce
 ## 8. Plan for Day 3
 - Build a provider-agnostic LLM wrapper configured via `.env`.
 - Implement cited answer generation (`[Act, Sec N]`) strictly from retrieved sections, plus automated citation validation and safe refusal handling.
+
+---
+
+## 9. Fix Round 1 (Calibration, Out-of-Corpus Detector, Definition Boost, Fast Tests)
+
+### Low-Confidence Gate Calibration (`tests/calibration_queries.json`)
+Calibrated over `25` in-scope natural-language queries and `15` out-of-scope queries (easy, adjacent-law, and vocabulary-sharing):
+- **In-scope:** `vec_sim` min `0.7599` / median `0.8131` / max `0.9055`; `term_overlap` min `0.5000` / max `1.0000`.
+- **Out-of-scope:** `vec_sim` min `0.4211` / median `0.6640` / max `0.7649`; `term_overlap` min `0.1250` / max `0.5000`.
+
+| Threshold `T` (`vec_sim < T`) | False Refusals (in-scope) | Misses (OOS accepted) |
+|---:|---:|---:|
+| 0.50 | 0 / 25 | 12 / 15 |
+| 0.55 | 0 / 25 | 11 / 15 |
+| 0.60 | 0 / 25 | 10 / 15 |
+| 0.65 | 0 / 25 | 8 / 15 |
+| 0.70 | 0 / 25 | 4 / 15 |
+| 0.75 | 0 / 25 | 2 / 15 |
+| 0.80 | 8 / 25 | 0 / 15 |
+| 0.85 | 20 / 25 | 0 / 15 |
+
+- **Combined rule (`vec_sim < T1 OR term_overlap < T2`):** Chosen `T1 = 0.70`, `T2 = 0.35` (in `src/retrieval/config.py`), giving `0/25` false refusals (`+0.06` `vec_sim` and `+0.15` `term_overlap` safety margin below every in-scope query) and `1/15` OOS misses (the IPC query, which is caught by the out-of-corpus Act detector).
+- **Two-layer defense:** This retrieval gate is a **first layer**; Day 3's grounded LLM prompt and citation validator act as **second layers**.
+
+### Out-of-Corpus Act Detector (`src/retrieval/query_utils.py`)
+Queries naming non-corpus laws (e.g. `Right to Information Act`, `Indian Penal Code`, `Income Tax Act`, `GDPR`, `Companies Act`, `Consumer Protection Act`, `CrPC`, `BNS`, `Telecom Act`) without an explicit corpus Act filter now return `results = []`, `out_of_corpus_act = <name>`, and `low_confidence = True`.
+
+### Definition Query Boost
+Definitional queries (`what is`, `meaning of`, `define`, `definition of`, `what does X mean`) now pull the best-matching `Sec 2` unit into the top 3 with `match_type="definition"`:
+- `"definition of personal data and data fiduciary"`: DPDP `Sec 2` moved from rank `[5]` to rank `[2]` (`match=definition`, `vec=0.7874`).
+- `"what is a computer resource"`: IT Act `Sec 2` placed at rank `[2]` (`match=definition`, `vec=0.7463`).
+
+### Test Speed & Updated Evaluation
+- **Lazy heavy imports:** `chromadb` and `sentence_transformers` are imported lazily inside `LegalSearcher.__init__`.
+  - Default fast `pytest -v`: **`11 passed, 2 deselected in 0.31s`** (down from `11.57s`).
+  - Full `pytest -m "slow or not slow" -v`: **`13 passed in 23.34s`**.
+- **Updated `evaluate_retrieval.py`:** `hit@1 = 10/10 (100.0%)`, `hit@3 = 10/10 (100.0%)`, `hit@5 = 10/10 (100.0%)`, out-of-scope accuracy `2/2` (`oos_tax` and `oos_cooking` both `low_confidence=True`).
