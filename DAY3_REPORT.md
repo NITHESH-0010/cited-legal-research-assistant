@@ -16,11 +16,12 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - `scripts/smoke_llm.py` — Standalone 8-question live smoke test script (uses `oos_tax` verbatim from `tests/calibration_queries.json`; not part of `pytest`).
 
 ## 3. Results (Live Smoke Test + Unit Tests)
-- **Fast `pytest -v` (mock/stub unit tests):** **`28 passed, 2 deselected in 0.58s`**.
-- **Full `pytest -m "slow or not slow" -v`:** **`30 passed in 25.17s`** (from Run B).
+- **Fast `pytest -v` (mock/stub unit tests):** **`30 passed, 2 deselected in 1.19s`**.
+- **Full `pytest -m "slow or not slow" -v`:** **`32 passed in 31.31s`**.
 - **Live smoke test (`scripts/smoke_llm.py --show-answers --extra`, `provider=gemini`, `model=gemini-3.5-flash-lite`):**
-  - **Initial 8-question set (`n=6` live answers + `2` `HARD` refusals):** `6/6` live answers `VERIFIED` on first attempt (`0` retries, `18/18` citations `VALID`, `0` `INVALID`); `2/2` `HARD` refusals (`oos_tax`, `section 8 of the RTI Act`) with `0` LLM calls.
-  - **Extra 4 adversarial questions:** DPDP commencement date (`VERIFIED`, quotes Sec 1), court cases on data fiduciary (`REFUSAL`), Sec 43A still in force (`VERIFIED`, cites IT Sec 43A + DPDP Sec 44 `amended_by` & notes missing commencement date), and `oos_tax` (`HARD` `REFUSAL`).
+  - **Initial 8-question set (`n=6` live answers + `2` `HARD` refusals):** `6/6` live answers `VERIFIED` (`1` validation retry on Q1, `0` `INVALID` citations); `2/2` `HARD` refusals (`oos_tax`, `section 8 of the RTI Act`) with `0` LLM calls.
+  - **Extra 4 adversarial questions:** DPDP commencement date (`VERIFIED`), court cases on data fiduciary (`REFUSAL`), Sec 43A still in force (`VERIFIED`), and `oos_tax` (`HARD` `REFUSAL`).
+  - **Validator warnings:** `1` non-failing warning on Q6 (`section 43A`: quote was only the section title/heading); `0` warnings for `"not stated"`/`"not provided"` in cited answer sentences (tightened prompt moved all absence statements to `limitations`).
   - **Note on earlier run:** The first live run failed with `ClientError: 404 NOT_FOUND` on `gemini-2.5-flash` (which is unavailable to new users); switching `.env` to `gemini-3.5-flash-lite` resolved it cleanly.
 - **CLI (`python -m src.app.ask`) with `mock / mock`:**
   - `"what is the penalty for a personal data breach"` -> `Tier: OK`, `Status: REFUSAL` (mock default `answerable=False`), rewrote **3** queries.
@@ -35,8 +36,10 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **Retry-once-then-safe-refusal:** Failed citation validation triggers one corrective retry with the exact failure list; a second failure replaces the answer with a safe refusal (`UNVERIFIED`) and shows the retrieved sections.
 
 ## 5. Known Limitations
+- **Small live sample (`n=6` + `4` extra) & what `VERIFIED` means:** `VERIFIED` guarantees that every cited section exists in `sections.json` and the provided context, every quote matches verbatim after normalization, omitted status is disclosed, and every sentence has a citation; it does not by itself guarantee legal completeness beyond the retrieved top-8 sections (comprehensive evaluation is planned for Day 5 with 25+ questions).
+- **Title-only quote warning on Q6:** On `"section 43A"`, the model quoted only the section heading (`"Compensation for failure to protect data"`), triggering a non-failing validator warning.
 - **Earlier 404 on `gemini-2.5-flash`:** `gemini-2.5-flash` is unavailable to new users (`404 NOT_FOUND`); live verification used `gemini-3.5-flash-lite`.
-- **No court-case or commencement-date lookup:** Case law and Gazette commencement notifications are outside the two-Act PDF corpus (correctly refused or flagged as missing by the assistant).
+- **No court-case or commencement-date lookup:** Case law and Gazette commencement notifications are outside the two-Act PDF corpus (correctly refused or flagged in `limitations`).
 - **Mock default is a refusal:** With `LLM_PROVIDER=mock` (without `mock_responses`), `ask.py` returns `answerable=false` (`REFUSAL`) for all non-HARD queries.
 - **Page-level footnote attachment (from Day 1):** Footnotes are matched per page, so neighbouring sections on the same page can occasionally receive an adjacent footnote.
 

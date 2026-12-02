@@ -108,6 +108,10 @@ def main() -> None:
                 for c in res["citation_results"]:
                     tag = "VALID" if c["valid"] else "INVALID"
                     print(f"      - [{tag}] {c['act']}, Sec {c['section']} | quote={c['quote']!r}")
+            if res.get("warnings"):
+                print("    Warnings:")
+                for w in res["warnings"]:
+                    print(f"      - [WARN] {w}")
             print(f"    Limitations: {res['limitations']}")
 
 

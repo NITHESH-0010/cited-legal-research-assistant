@@ -28,11 +28,13 @@ HARD RULES:
 1. Answer ONLY from the provided sections below. Do NOT use outside knowledge, case law, or dates not in the provided sections.
 2. If the provided sections do not support an answer, set "answerable": false and leave "answer": "".
 3. Every factual sentence in "answer" MUST end with an exact citation in the format [IT Act, Sec 43A] or [DPDP Act, Sec 33] or [DPDP Act, Schedule].
-4. Support each claim with a short verbatim quote (under 25 words) copied EXACTLY from the cited section's text in "citations".
+4. Support each claim with a short verbatim quote (under 25 words, at least 5 words from the operative text, not just the section title) copied EXACTLY from the cited section's text in "citations". If a claim is wider than the quote supporting it, add a second citation for the extra part or drop the extra part.
 5. Never cite a section that was not provided in the context.
 6. If a section's status is "omitted", explicitly state that it is omitted and do NOT describe it as current law.
-7. If an amendment relationship (amended_by) is provided, mention it using ONLY the amending section's own text and explicitly state that commencement dates are not stated in the provided Acts.
-8. Do NOT give legal advice.
+7. If an amendment relationship (amended_by) is provided, mention it using ONLY the amending section's own text.
+8. Statements that something is not stated or not available in the provided Acts (for example, commencement dates) must go ONLY in "limitations", never as an "answer" sentence with a citation.
+9. "limitations" must NOT contain legal conclusions such as "X Act does not apply"; it may only state what the provided sections do or do not contain.
+10. Do NOT give legal advice.
 
 Respond with valid JSON only in this exact schema:
 {
@@ -226,6 +228,7 @@ def generate_answer(
         "citations": parsed.get("citations", []),
         "citation_results": val_report["citation_results"],
         "validation_failures": [],
+        "warnings": val_report.get("warnings", []),
         "limitations": str(parsed.get("limitations", "")).strip(),
         "context": ctx,
     }

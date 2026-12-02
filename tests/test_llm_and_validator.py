@@ -357,3 +357,48 @@ def test_api_key_scrubbed_from_errors_and_cache(tmp_path: Path):
     ok_client.complete("sys", "usr", json_mode=True)
     for f in tmp_path.glob("*.json"):
         assert fake_key not in f.read_text(encoding="utf-8")
+
+
+def test_validator_warns_on_title_only_or_short_quote():
+    sec_map, _ = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    res = validate_answer(
+        {
+            "answerable": True,
+            "answer": "Section 43A covers data protection [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": "failure to protect data"}],
+        },
+        [s43a],
+        sec_map,
+    )
+    assert res["valid"] is True
+    assert any("shorter than 5 words" in w for w in res["warnings"])
+
+    res_title = validate_answer(
+        {
+            "answerable": True,
+            "answer": "Section 43A covers data protection [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": s43a["section_title"]}],
+        },
+        [s43a],
+        sec_map,
+    )
+    assert res_title["valid"] is True
+    assert any("only the section title/heading" in w for w in res_title["warnings"])
+
+
+def test_validator_warns_on_not_stated_sentence_with_citation():
+    sec_map, _ = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    quote_43a = _eight_word_verbatim(s43a["text"])
+    res = validate_answer(
+        {
+            "answerable": True,
+            "answer": "Commencement dates are not stated in the provided Acts [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": quote_43a}],
+        },
+        [s43a],
+        sec_map,
+    )
+    assert res["valid"] is True
+    assert any("not stated" in w for w in res["warnings"])

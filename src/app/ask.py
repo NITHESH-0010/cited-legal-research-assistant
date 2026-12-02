@@ -43,6 +43,11 @@ def main() -> None:
         for f in res["validation_failures"]:
             print(f"  - {f}")
 
+    if res.get("warnings"):
+        print("\nWarnings:")
+        for w in res["warnings"]:
+            print(f"  - [WARN] {w}")
+
     if res["limitations"]:
         print(f"\nLimitations: {res['limitations']}")
 

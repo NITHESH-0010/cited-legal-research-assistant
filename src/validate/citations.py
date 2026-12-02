@@ -89,6 +89,7 @@ def validate_answer(
 ) -> dict[str, Any]:
     """Validate citations, quotes, omitted-status disclosures, and sentence coverage."""
     failures: list[str] = []
+    warnings: list[str] = []
     citation_results: list[dict[str, Any]] = []
 
     answerable = bool(parsed.get("answerable", False))
@@ -96,11 +97,11 @@ def validate_answer(
     citations = parsed.get("citations") or []
 
     if not answerable:
-        return {"valid": True, "failures": [], "citation_results": []}
+        return {"valid": True, "failures": [], "warnings": [], "citation_results": []}
 
     if not answer:
         failures.append("answerable=true but answer text is empty.")
-        return {"valid": False, "failures": failures, "citation_results": []}
+        return {"valid": False, "failures": failures, "warnings": [], "citation_results": []}
 
     context_keys = {
         make_parent_key(s["act_name"], s["section_number"]) for s in context_sections
@@ -133,6 +134,13 @@ def validate_answer(
                 norm_text = normalize_for_quote(sec_record["text"])
                 if norm_quote not in norm_text:
                     reasons.append(f"Quote for {key} not found verbatim in section text.")
+                else:
+                    # Non-failing warnings for weak quotes
+                    norm_title = normalize_for_quote(sec_record.get("section_title", ""))
+                    if norm_title and norm_quote == norm_title:
+                        warnings.append(f"Quote for {key} is only the section title/heading.")
+                    if len(quote.split()) < 5:
+                        warnings.append(f"Quote for {key} is shorter than 5 words ({len(quote.split())} words).")
             if sec_record.get("status") == "omitted" and "omitted" not in answer.lower():
                 reasons.append(
                     f"Section {key} has status='omitted', but answer does not state that it is omitted."
@@ -167,13 +175,20 @@ def validate_answer(
 
     # (e) Every sentence of the answer must contain at least one citation
     for idx, sent in enumerate(split_sentences(answer), start=1):
-        if not extract_inline_citations(sent):
+        sent_cits = extract_inline_citations(sent)
+        if not sent_cits:
             failures.append(f"Sentence {idx} has no inline citation: {sent[:80]!r}")
+        elif re.search(r"\bnot\s+(?:stated|provided)\b", sent, re.IGNORECASE):
+            warnings.append(
+                f"Sentence {idx} states something is 'not stated'/'not provided' with a citation (belongs in limitations): {sent[:80]!r}"
+            )
 
-    # Deduplicate failure messages while preserving order
+    # Deduplicate failure and warning messages while preserving order
     unique_failures = list(dict.fromkeys(failures))
+    unique_warnings = list(dict.fromkeys(warnings))
     return {
         "valid": len(unique_failures) == 0,
         "failures": unique_failures,
+        "warnings": unique_warnings,
         "citation_results": citation_results,
     }
