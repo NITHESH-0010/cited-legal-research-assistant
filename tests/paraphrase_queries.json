@@ -1,0 +1,128 @@
+[
+  {
+    "id": "para_1",
+    "query": "my company leaked customer data, what happens to us?",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "8"},
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "33"},
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "Schedule"},
+      {"act_name": "Information Technology Act, 2000", "section_number": "43A"},
+      {"act_name": "Information Technology Act, 2000", "section_number": "72A"}
+    ],
+    "uncertain": false,
+    "why": "DPDP Sec 8 ('General obligations of Data Fiduciary' — breach notice), Sec 33 ('Penalties'), Schedule (Items 1-2); IT Act Sec 43A ('Compensation for failure to protect data'), Sec 72A ('Penalty for disclosure of information in breach of lawful contract')"
+  },
+  {
+    "id": "para_2",
+    "query": "can an app collect my child's information without parents' permission?",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "9"}
+    ],
+    "uncertain": false,
+    "why": "DPDP Sec 9 ('Processing of personal data of children' — requires verifiable consent of parent)"
+  },
+  {
+    "id": "para_3",
+    "query": "someone broke into my laptop and copied my files",
+    "expected": [
+      {"act_name": "Information Technology Act, 2000", "section_number": "43"},
+      {"act_name": "Information Technology Act, 2000", "section_number": "66"}
+    ],
+    "uncertain": false,
+    "why": "IT Act Sec 43 ('Penalty and compensation for damage to computer, computer system, etc' — unauthorised access/downloading/copying) and Sec 66 ('Computer related offences')"
+  },
+  {
+    "id": "para_4",
+    "query": "can I ask a company to delete my personal data?",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "12"},
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "8"}
+    ],
+    "uncertain": false,
+    "why": "DPDP Sec 12 ('Right to correction and erasure of personal data') and Sec 8 ('General obligations of Data Fiduciary' — erasure duties)"
+  },
+  {
+    "id": "para_5",
+    "query": "I got a fake email pretending to be my bank asking for my password",
+    "expected": [
+      {"act_name": "Information Technology Act, 2000", "section_number": "66C"},
+      {"act_name": "Information Technology Act, 2000", "section_number": "66D"}
+    ],
+    "uncertain": false,
+    "why": "IT Act Sec 66C ('Punishment for identity theft') and Sec 66D ('Punishment for cheating by personation by using computer resource')"
+  },
+  {
+    "id": "para_6",
+    "query": "who handles complaints about misuse of personal data?",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "13"},
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "18"},
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "27"}
+    ],
+    "uncertain": false,
+    "why": "DPDP Sec 13 ('Right of grievance redressal'), Sec 18 ('Establishment of Board'), and Sec 27 ('Powers and functions of Board')"
+  },
+  {
+    "id": "para_7",
+    "query": "can my data be sent to another country?",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "16"}
+    ],
+    "uncertain": false,
+    "why": "DPDP Sec 16 ('Processing of personal data outside India')"
+  },
+  {
+    "id": "para_8",
+    "query": "does a company have to tell me why it wants my data?",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "5"},
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "6"}
+    ],
+    "uncertain": false,
+    "why": "DPDP Sec 5 ('Notice') and Sec 6 ('Consent')"
+  },
+  {
+    "id": "para_9",
+    "query": "someone posted my private photos online without my consent",
+    "expected": [
+      {"act_name": "Information Technology Act, 2000", "section_number": "66E"},
+      {"act_name": "Information Technology Act, 2000", "section_number": "67"}
+    ],
+    "uncertain": false,
+    "why": "IT Act Sec 66E ('Punishment for violation of privacy') and Sec 67 ('Punishment for publishing or transmitting obscene material in electronic form')"
+  },
+  {
+    "id": "para_10",
+    "query": "can the government access my personal data without asking me?",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "7"},
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "17"},
+      {"act_name": "Information Technology Act, 2000", "section_number": "69"}
+    ],
+    "uncertain": false,
+    "why": "DPDP Sec 7 ('Certain legitimate uses' — State), Sec 17 ('Exemptions' — sovereignty/security), and IT Act Sec 69 ('Power to issue directions for interception or monitoring or decryption of any information')"
+  },
+  {
+    "id": "para_11",
+    "query": "what is a digital signature and is it legally valid?",
+    "expected": [
+      {"act_name": "Information Technology Act, 2000", "section_number": "2"},
+      {"act_name": "Information Technology Act, 2000", "section_number": "3"},
+      {"act_name": "Information Technology Act, 2000", "section_number": "3A"},
+      {"act_name": "Information Technology Act, 2000", "section_number": "5"}
+    ],
+    "uncertain": false,
+    "why": "IT Act Sec 2 ('Definitions'), Sec 3 ('Authentication of electronic records'), Sec 3A ('Electronic signature'), and Sec 5 ('Legal recognition of electronic signatures')"
+  },
+  {
+    "id": "para_12",
+    "query": "what happens if a company ignores the data protection board's order?",
+    "expected": [
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "27"},
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "33"},
+      {"act_name": "Digital Personal Data Protection Act, 2023", "section_number": "Schedule"}
+    ],
+    "uncertain": false,
+    "why": "DPDP Sec 27 ('Powers and functions of Board'), Sec 33 ('Penalties'), and Schedule (Item 7: breach of any other provision)"
+  }
+]

@@ -4,6 +4,7 @@ import pytest
 
 from src.retrieval.config import DPDP_ACT, IT_ACT
 from src.retrieval.query_utils import (
+    build_cited_by_map,
     detect_act_filter,
     detect_out_of_corpus_act,
     is_definition_query,
@@ -66,6 +67,18 @@ def test_units_map_to_real_sections_and_preserve_text():
     for pkey, slices in grouped.items():
         rejoined = "".join(slices)
         assert rejoined == sec_map[pkey]["text"], f"Text mismatch in {pkey}"
+
+
+def test_cited_by_reverse_map():
+    sections = load_sections()
+    cited_by = build_cited_by_map(sections)
+    it_43_key = make_parent_key(IT_ACT, "43")
+    assert it_43_key in cited_by
+    assert make_parent_key(IT_ACT, "66") in cited_by[it_43_key]
+    assert make_parent_key(IT_ACT, "69B") in cited_by[it_43_key]
+    # Same-Act only: DPDP sections must never appear in IT Act cited_by
+    for citing_key in cited_by[it_43_key]:
+        assert citing_key.startswith(IT_ACT)
 
 
 @pytest.mark.slow

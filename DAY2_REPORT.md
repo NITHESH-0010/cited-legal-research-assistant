@@ -100,3 +100,40 @@ Definitional queries (`what is`, `meaning of`, `define`, `definition of`, `what 
   - Default fast `pytest -v`: **`11 passed, 2 deselected in 0.31s`** (down from `11.57s`).
   - Full `pytest -m "slow or not slow" -v`: **`13 passed in 23.34s`**.
 - **Updated `evaluate_retrieval.py`:** `hit@1 = 10/10 (100.0%)`, `hit@3 = 10/10 (100.0%)`, `hit@5 = 10/10 (100.0%)`, out-of-scope accuracy `2/2` (`oos_tax` and `oos_cooking` both `low_confidence=True`).
+
+---
+
+## 10. Fix Round 2 (Chapter Prefix, Related Sections, Recall@5/MRR, Paraphrase Set, Two-Tier Gate)
+
+### Fix 1 — Chapter Name in Index Text
+Added cleaned `chapter` to the embedding & BM25 prefix (`<Act> | <Chapter> | Section N | <title>`) and rebuilt the index (`18.62s`, `246` units):
+- **`"rights of a data principal"`:** All 5 sections of `CHAPTER III: RIGHTS AND DUTIES OF DATA PRINCIPAL` (`14, 15, 13, 12, 11`) moved into ranks `[1]–[5]` (before: Sec `12` was `[6]`, Sec `11` was `[8]`).
+- **`"unauthorised access to a computer system"`:** IT Act `Sec 43` moved from `[4]` to `[2]`; `Sec 69B` (citing `43`) moved from `[7]` to `[5]`. `Sec 66` (which cites `43` by number) remained outside top-8 in pure semantic/BM25 ranking, motivating Fix 2.
+
+### Fix 2 — Related Sections via `cross_references` (`cited_by`)
+Built a same-Act reverse citation map (`build_cited_by_map`). After ranking, up to `3` non-omitted sections citing or cited by the top-3 results are returned separately with `match_type="related"` and `related_to`:
+- For `"unauthorised access to a computer system"`, `[R2]` surfaces **`IT Act Sec 66`** (`caused by: IT Act Sec 43`) without displacing ranked results.
+- For `"penalty for data breach"`, `[R1]–[R3]` surface **`DPDP Sec 8, 9, 10`** (`caused by: DPDP Schedule`).
+
+### Fix 3 — `recall@5` & `MRR` (`evaluate_retrieval.py`)
+- `hit@1 = 10/10 (100.0%)`, `hit@3 = 10/10 (100.0%)`, `hit@5 = 10/10 (100.0%)`
+- **`recall@5 = 0.9500 (95.0%)`**, **`MRR = 1.0000`**
+- Multi-section breakdown: `nl_penalties` (`Schedule`: FOUND, `Sec 33`: FOUND); `nl_hacking` (`Sec 43`: FOUND, `Sec 66`: MISSED in ranked top-5, surfaced via `related`).
+- `oos_tax` reports `best_vec_sim=0.0` because Fix 3's out-of-corpus Act detector intercepts `"Income Tax Act"` before vector search.
+
+### Fix 4 & 5 — Plain-English Paraphrase Set (`tests/paraphrase_queries.json`) & Two-Tier Gate
+Evaluated 12 plain-English paraphrase questions (derived from `sections.json`):
+- **Paraphrase `recall@5 = 0.4847 (48.5%)`**, with `min vec_sim = 0.5842` (`para_5`) and `11/12` in `0.58–0.70` (explaining why the single-tier `0.70` gate flagged `11/12` as `low_confidence`).
+
+| `T_vec` | In-Scope `< T` (37) | Paraphrase `< T` (12) | Non-Act OOS `>= T` (6) |
+|---:|---:|---:|---:|
+| 0.50 | 0 / 37 | 0 / 12 | 3 / 6 |
+| 0.55 | 0 / 37 | 0 / 12 | 2 / 6 |
+| 0.60 | 1 / 37 | 1 / 12 | 0 / 6 |
+| 0.65 | 2 / 37 | 2 / 12 | 0 / 6 |
+| 0.70 | 11 / 37 | 11 / 12 | 0 / 6 |
+
+- **Two-tier constants in `src/retrieval/config.py`:**
+  - `HARD_LOW` (`out_of_corpus_act` OR `vec_sim < 0.56`): `0/37` in-scope false refusals (`+0.024` margin below `0.5842`), blocks 14/15 OOS queries without an LLM call.
+  - `SOFT_LOW` (`0.56 <= vec_sim < 0.70` OR `term_overlap < 0.35`): routes borderline paraphrases and vocabulary-sharing OOS (`wifi brute force` at `0.5979`) to Day 3's LLM to decide.
+  - `HIGH` (`vec_sim >= 0.70 AND term_overlap >= 0.35`).

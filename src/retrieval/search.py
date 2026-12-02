@@ -16,12 +16,14 @@ from dotenv import load_dotenv
 from src.retrieval.config import (
     CANDIDATE_POOL_N,
     DPDP_ACT,
+    HARD_LOW_VEC_THRESHOLD,
     IT_ACT,
-    LOW_CONFIDENCE_OVERLAP_THRESHOLD,
-    LOW_CONFIDENCE_VEC_THRESHOLD,
     RRF_K,
+    SOFT_LOW_OVERLAP_THRESHOLD,
+    SOFT_LOW_VEC_THRESHOLD,
 )
 from src.retrieval.query_utils import (
+    build_cited_by_map,
     compute_term_overlap,
     detect_act_filter,
     detect_out_of_corpus_act,
@@ -51,6 +53,7 @@ class LegalSearcher:
         self.sections_by_key: dict[str, dict[str, Any]] = {
             make_parent_key(s["act_name"], s["section_number"]): s for s in self.sections
         }
+        self.cited_by = build_cited_by_map(self.sections)
 
         if not CHROMA_DIR.exists() or not BM25_PATH.exists():
             raise FileNotFoundError(
@@ -118,6 +121,50 @@ class LegalSearcher:
                 )
         return results
 
+    def _related_sections(
+        self,
+        ranked_results: list[dict[str, Any]],
+        max_related: int = 3,
+    ) -> list[dict[str, Any]]:
+        """Return up to max_related non-omitted sections citing or cited by top-3 results."""
+        ranked_keys = {
+            make_parent_key(r["act_name"], r["section_number"]) for r in ranked_results
+        }
+        related: list[dict[str, Any]] = []
+        seen_rel: set[str] = set()
+
+        for r in ranked_results[:3]:
+            src_key = make_parent_key(r["act_name"], r["section_number"])
+            src_sec = self.sections_by_key.get(src_key)
+            if not src_sec:
+                continue
+
+            # Candidate keys: sections cited by src_sec + sections citing src_sec
+            cand_keys = [
+                make_parent_key(r["act_name"], ref)
+                for ref in src_sec.get("cross_references", [])
+            ] + self.cited_by.get(src_key, [])
+
+            for ckey in cand_keys:
+                if ckey in ranked_keys or ckey in seen_rel:
+                    continue
+                csec = self.sections_by_key.get(ckey)
+                if not csec or csec["status"] == "omitted":
+                    continue
+                seen_rel.add(ckey)
+                item = self._format_result(
+                    sec=csec,
+                    match_type="related",
+                    score=0.0,
+                    snippet=csec["text"][:300],
+                    vector_similarity=None,
+                )
+                item["related_to"] = f"{r['act_name']} Sec {r['section_number']}"
+                related.append(item)
+                if len(related) >= max_related:
+                    return related
+        return related
+
     def _best_definition_result(
         self,
         q_emb: list[float],
@@ -182,23 +229,28 @@ class LegalSearcher:
                 "act_filter": None,
                 "out_of_corpus_act": out_of_corpus,
                 "low_confidence": True,
+                "confidence_tier": "HARD_LOW",
                 "best_vector_similarity": 0.0,
                 "top_term_overlap": 0.0,
                 "results": [],
+                "related_results": [],
             }
 
         # a) Direct section lookup
         mentions = parse_direct_mentions(query)
         direct_results = self._direct_lookup(mentions, act_filter) if mentions else []
         if direct_results:
+            top_direct = direct_results[:top_k]
             return {
                 "query": query,
                 "act_filter": act_filter,
                 "out_of_corpus_act": None,
                 "low_confidence": False,
+                "confidence_tier": "HIGH",
                 "best_vector_similarity": 1.0,
                 "top_term_overlap": 1.0,
-                "results": direct_results[:top_k],
+                "results": top_direct,
+                "related_results": self._related_sections(top_direct),
             }
 
         # b) Hybrid search: top-N from Chroma + top-N from BM25, merged via RRF
@@ -306,16 +358,21 @@ class LegalSearcher:
                     results = results[:top_k]
 
         top_overlap = compute_term_overlap(query, results[0]["text"]) if results else 0.0
-        low_confidence = (
-            best_vec_sim < LOW_CONFIDENCE_VEC_THRESHOLD
-            or top_overlap < LOW_CONFIDENCE_OVERLAP_THRESHOLD
-        )
+        if best_vec_sim < HARD_LOW_VEC_THRESHOLD:
+            confidence_tier = "HARD_LOW"
+        elif best_vec_sim < SOFT_LOW_VEC_THRESHOLD or top_overlap < SOFT_LOW_OVERLAP_THRESHOLD:
+            confidence_tier = "SOFT_LOW"
+        else:
+            confidence_tier = "HIGH"
+
         return {
             "query": query,
             "act_filter": act_filter,
             "out_of_corpus_act": None,
-            "low_confidence": low_confidence,
+            "low_confidence": confidence_tier != "HIGH",
+            "confidence_tier": confidence_tier,
             "best_vector_similarity": round(best_vec_sim, 4),
             "top_term_overlap": round(top_overlap, 4),
             "results": results,
+            "related_results": self._related_sections(results),
         }

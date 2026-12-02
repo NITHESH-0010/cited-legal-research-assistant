@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import re
 
+from typing import Any
+
 from src.retrieval.config import DPDP_ACT, IT_ACT
+from src.retrieval.units import make_parent_key
 
 STOPWORDS = frozenset(
     {
@@ -120,3 +123,19 @@ def parse_direct_mentions(query: str) -> list[str]:
 def is_definition_query(query: str) -> bool:
     """Return True if the query asks for a definition or meaning of a term."""
     return bool(DEFINITION_QUERY_RE.search(query))
+
+
+def build_cited_by_map(sections: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Build a reverse map: parent_key -> list of same-Act parent_keys that cite it."""
+    cited_by: dict[str, list[str]] = {}
+    valid_keys = {make_parent_key(s["act_name"], s["section_number"]) for s in sections}
+
+    for sec in sections:
+        src_key = make_parent_key(sec["act_name"], sec["section_number"])
+        for ref_num in sec.get("cross_references", []):
+            tgt_key = make_parent_key(sec["act_name"], ref_num)
+            if tgt_key in valid_keys and tgt_key != src_key:
+                lst = cited_by.setdefault(tgt_key, [])
+                if src_key not in lst:
+                    lst.append(src_key)
+    return cited_by

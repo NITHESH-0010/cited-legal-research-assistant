@@ -108,6 +108,7 @@ def build_units(sections: list[dict[str, Any]]) -> list[dict[str, Any]]:
         parent_key = make_parent_key(act_name, sec_num)
         short_act = act_short_name(act_name)
 
+        clean_chapter = chapter.replace("[", "").replace("]", "").strip()
         slices = split_section_text(text)
         # Heading line used as context prefix for continuation units
         heading_line = f"Section {sec_num}. {sec_title}"
@@ -119,7 +120,7 @@ def build_units(sections: list[dict[str, Any]]) -> list[dict[str, Any]]:
             else:
                 unit_body_with_heading = f"{heading_line} (cont.)\n{slice_text.lstrip()}"
 
-            embed_text = f"{short_act} | Section {sec_num} | {sec_title}\n{unit_body_with_heading}"
+            embed_text = f"{short_act} | {clean_chapter} | Section {sec_num} | {sec_title}\n{unit_body_with_heading}"
             units.append(
                 {
                     "unit_id": unit_id,
