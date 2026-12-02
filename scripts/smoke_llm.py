@@ -1,6 +1,7 @@
 """End-to-end smoke test over 8 questions with the .env-configured LLM provider.
 
 Not part of pytest. Skips cleanly if LLM_PROVIDER=mock or no API key is set.
+Never prints the API key or its length.
 Run from repository root:
     python -m scripts.smoke_llm
 """
@@ -11,7 +12,7 @@ import json
 from pathlib import Path
 
 from src.llm.answer import generate_answer
-from src.llm.client import LLMClient
+from src.llm.client import LLMClient, LLMError
 from src.retrieval.search import LegalSearcher
 
 CAL_PATH = Path("tests/calibration_queries.json")
@@ -27,13 +28,22 @@ def _load_oos_tax_query() -> str:
 
 def main() -> None:
     client = LLMClient()
-    print(f"Configured provider={client.provider}, model={client.model}")
+    has_key = "yes" if bool(client._api_key) else "no"
+    print(f"Configured provider={client.provider}, model={client.model}, LLM_API_KEY set={has_key}")
     if client.provider == "mock" or not client._api_key:
         print(
             f"Skipping live smoke test: LLM_PROVIDER={client.provider!r} "
             "(set a live provider and LLM_API_KEY in .env to run)."
         )
         return
+
+    # Tiny connectivity probe before the 8-question table
+    probe_client = LLMClient(use_cache=False)
+    try:
+        probe_out = probe_client.complete("Reply with one word.", "reply with the word ok", json_mode=False)
+        print(f"Connectivity probe: PASS (reply={probe_out[:40]!r})")
+    except LLMError as exc:
+        print(f"Connectivity probe: FAIL -> {exc}")
 
     questions = [
         "my company leaked customer data, what happens to us?",
@@ -49,6 +59,7 @@ def main() -> None:
     searcher = LegalSearcher()
     print(f"\n{'Question':<55} | {'Tier':<4} | {'Label':<10} | {'Ans':<5} | {'Val/Inv':<7} | {'Ret':<3} | {'Calls'}")
     print("-" * 106)
+    failures: list[tuple[str, str]] = []
     for q in questions:
         before_calls = client.call_count
         res = generate_answer(q, searcher=searcher, client=client, k=8)
@@ -61,6 +72,13 @@ def main() -> None:
             f"{q_short:<55} | {res['tier']:<4} | {res['verification_status']:<10} | "
             f"{str(res['answerable']):<5} | {valid_cnt}/{inv_cnt:<5} | {res['retries']:<3} | {calls_used}"
         )
+        if res.get("error_reason"):
+            failures.append((q_short, res["error_reason"]))
+
+    if failures:
+        print("\nSanitized LLM_ERROR reasons:")
+        for q_short, reason in failures:
+            print(f"  - {q_short}: {reason}")
 
 
 if __name__ == "__main__":

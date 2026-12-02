@@ -310,3 +310,50 @@ def test_e2e_scripted_valid_43a_and_omitted_66a(tmp_path: Path):
     res_66a = generate_answer("section 66A", searcher=stub, client=c2)
     assert res_66a["verification_status"] == "VERIFIED"
     assert all(c["valid"] for c in res_66a["citation_results"])
+
+
+def test_llm_error_label_and_no_retry_validate(tmp_path: Path):
+    sec_map, secs = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    stub = _make_stub_searcher(secs)
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "OK",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 1.0,
+        "top_term_overlap": 1.0,
+        "sections": [{**s43a, "match_type": "direct", "score": 1.0, "vector_similarity": 1.0}],
+        "related_sections": [],
+    }
+    client = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, max_retries=0)
+    client._dispatch = lambda s, u, j: (_ for _ in ()).throw(ConnectionError("upstream 503"))
+    res = generate_answer("section 43A", searcher=stub, client=client)
+    assert res["verification_status"] == "LLM_ERROR"
+    assert res["retries"] == 0
+    assert client.call_count == 1
+    assert "ConnectionError" in res["error_reason"]
+    assert len(res["context"]["sections"]) == 1
+
+
+def test_api_key_scrubbed_from_errors_and_cache(tmp_path: Path):
+    fake_key = "AIzaFakeSecretKey12345"
+    client = LLMClient(provider="gemini", api_key=fake_key, cache_dir=tmp_path, use_cache=True, max_retries=0)
+    client._dispatch = lambda s, u, j: (_ for _ in ()).throw(
+        RuntimeError(f"HTTP 403 for https://example.com?key={fake_key}&alt=json with {fake_key}")
+    )
+    err_text = ""
+    try:
+        client.complete("sys", "usr", json_mode=True)
+    except LLMError as exc:
+        err_text = str(exc)
+
+    assert fake_key not in err_text
+    assert "RuntimeError" in err_text
+    assert list(tmp_path.glob("*.json")) == []
+
+    # Even on a successful cached call, the API key is never written to cache files
+    ok_client = LLMClient(provider="gemini", api_key=fake_key, cache_dir=tmp_path, use_cache=True)
+    ok_client._dispatch = lambda s, u, j: '{"ok": true}'
+    ok_client.complete("sys", "usr", json_mode=True)
+    for f in tmp_path.glob("*.json"):
+        assert fake_key not in f.read_text(encoding="utf-8")

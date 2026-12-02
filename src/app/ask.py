@@ -25,6 +25,8 @@ def main() -> None:
 
     print(f"\nProvider/Model: {client.provider} / {client.model}")
     print(f"Tier: {res['tier']} | Answerable: {res['answerable']} | Status: {res['verification_status']} | Retries: {res['retries']}")
+    if res.get("error_reason"):
+        print(f"Error: {res['error_reason']}")
     if res["rewritten_queries"]:
         print(f"Rewritten queries: {res['rewritten_queries']}")
     print("-" * 72)

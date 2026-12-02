@@ -1,23 +1,23 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 3 code complete, mock-tested only; live smoke test pending
-- **Last commit:** `9f84372` (2026-12-02 15:57:16 +0530)
+- **Status:** Day 3 code complete, mock-tested only; live smoke failed on `gemini-2.5-flash` 404
+- **Last commit:** `a241017` (2026-12-02 16:06:53 +0530)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
-  - Day 3 (Run A): LLM wrapper (`mock|gemini|anthropic|openai`), rewrite, `amended_by`, validator, `ask.py` (mock-tested) -> `DAY3_REPORT.md`
+  - Day 3 (Run B): LLM wrapper, rewrite, `amended_by`, validator, `LLM_ERROR` + key scrubbing, `ask.py` -> `DAY3_REPORT.md`
 - **Key numbers:**
-  - Tests: `26 passed, 2 deselected in 0.59s` (fast `pytest -v`), `28 passed in 32.56s` (full)
+  - Tests: `28 passed, 2 deselected in 0.62s` (fast `pytest -v`), `30 passed in 25.17s` (full)
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
   - Paraphrase eval (`n=12`): `hit@5 = 91.7%`, `recall@5 = 48.5%`, `recall@5+related = 58.9%`
   - Gate (`src/retrieval/config.py`): `HARD_LOW < 0.53` (or out-of-corpus Act), `SOFT_LOW < 0.70` or `overlap < 0.35`
 - **Public interfaces for Day 4:**
-  - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`) -> `verification_status` (`VERIFIED`/`REFUSAL`/`UNVERIFIED`)
+  - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`) -> `VERIFIED`/`REFUSAL`/`UNVERIFIED`/`LLM_ERROR`
   - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm`
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
-- **Open issues:** Live smoke test not run (`LLM_PROVIDER=mock`); IT Sec 43A vs DPDP Sec 44(2)(a) commencement not in corpus
-- **Next action:** Run live `scripts/smoke_llm.py` with a real provider key, then begin Day 4 Streamlit UI
+- **Open issues:** `gemini-2.5-flash` returns 404 (`models/gemini-3.5-flash-lite` suggested); IT Sec 43A vs DPDP Sec 44(2)(a) commencement not in corpus
+- **Next action:** Update `LLM_MODEL` in `.env` and re-run `scripts/smoke_llm.py`, then begin Day 4 Streamlit UI
 
 ## Current status
 - Day: 3 (code complete, mock-tested only; live smoke test pending)
@@ -68,6 +68,7 @@
 | 2026-12-02 15:52 IST | Docs: added CURRENT STATE block (<30 lines) to PROGRESS.md and updated PLAN.md Section 7 rules 10-12 | PLAN.md, PROGRESS.md | Done |
 | 2026-12-02 15:57 IST | Day 3: built LLMClient (mock/gemini/anthropic/openai + cache), amended_by map, query rewriting (RRF), context builder, cited answer generator, citation validator (retry-once-then-refuse), ask.py CLI, smoke_llm.py, 6 fast tests (21/21 passed), DAY3_REPORT.md | .env.example, .gitignore, requirements.txt, src/llm/*, src/validate/*, src/retrieval/*, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, README.md, PROGRESS.md | Done |
 | 2026-12-02 16:07 IST | Day 3 Run A: enforced strict cache hygiene (never cache errors/empty/unvalidated), replaced Verified:True with VERIFIED/REFUSAL/UNVERIFIED, added scripted mock_responses + 3 mock rewrite queries, split 13 individual tests (28/28 passed), updated smoke_llm.py oos_tax & DAY3_REPORT.md | src/llm/client.py, src/llm/answer.py, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, PROGRESS.md | Done |
+| 2026-12-02 16:36 IST | Day 3 Run B fix: added sanitized exception reasons (key/URL param scrubbing), LLM_ERROR label (no validation retry), smoke_llm probe + reason output, 2 new tests (30/30 passed), ran live smoke (revealed gemini-2.5-flash 404) | src/llm/client.py, src/llm/answer.py, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |

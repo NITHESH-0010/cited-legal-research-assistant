@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -72,9 +73,13 @@ class LLMClient:
         return os.getenv(env_map.get(provider, ""), "").strip()
 
     def _scrub_key(self, text: str) -> str:
-        if self._api_key and self._api_key in text:
-            return text.replace(self._api_key, "***")
-        return text
+        scrubbed = text
+        if self._api_key and self._api_key in scrubbed:
+            scrubbed = scrubbed.replace(self._api_key, "***")
+        # Remove any key=... URL query parameter or Bearer/API-key header tokens
+        scrubbed = re.sub(r"([?&]key=)[^&\s\"']+", r"\1***", scrubbed, flags=re.IGNORECASE)
+        scrubbed = re.sub(r"(Bearer\s+)[^\s\"']+", r"\1***", scrubbed, flags=re.IGNORECASE)
+        return scrubbed
 
     def _cache_path(self, system: str, user: str, json_mode: bool) -> Path:
         payload = f"{self.provider}\0{self.model}\0{json_mode}\0{system}\0{user}"
@@ -122,8 +127,13 @@ class LLMClient:
                 else:
                     break
 
-        msg = self._scrub_key(str(last_exc)) if last_exc else "Unknown error"
-        raise LLMError(f"LLM call failed ({self.provider}/{self.model}): {msg}")
+        if last_exc is not None:
+            exc_name = type(last_exc).__name__
+            short_msg = self._scrub_key(str(last_exc)).replace("\n", " ").strip()[:220]
+            detail = f"{exc_name}: {short_msg}" if short_msg else exc_name
+        else:
+            detail = "UnknownError"
+        raise LLMError(f"LLM call failed ({self.provider}/{self.model}): {detail}")
 
     def _dispatch(self, system: str, user: str, json_mode: bool) -> str:
         if self.provider == "mock":

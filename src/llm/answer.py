@@ -166,11 +166,30 @@ def generate_answer(
                 break
             # Never cache answers that fail validation
             llm.invalidate_cache(ANSWER_SYSTEM_PROMPT, prompt_to_send, json_mode=True)
-        except (LLMError, json.JSONDecodeError) as exc:
+        except LLMError as exc:
+            # Provider call failed: do NOT retry-validate; return LLM_ERROR immediately
+            llm.invalidate_cache(ANSWER_SYSTEM_PROMPT, prompt_to_send, json_mode=True)
+            err_msg = str(exc)
+            return {
+                "query": query,
+                "tier": ctx["low_confidence_tier"],
+                "rewritten_queries": rewritten_queries,
+                "answerable": False,
+                "verification_status": "LLM_ERROR",
+                "error_reason": err_msg,
+                "retries": 0,
+                "answer": f"LLM call failed; showing retrieved sections below. ({err_msg})",
+                "citations": [],
+                "citation_results": [],
+                "validation_failures": [],
+                "limitations": err_msg,
+                "context": ctx,
+            }
+        except json.JSONDecodeError as exc:
             llm.invalidate_cache(ANSWER_SYSTEM_PROMPT, prompt_to_send, json_mode=True)
             val_report = {
                 "valid": False,
-                "failures": [f"Generation/JSON error: {exc}"],
+                "failures": [f"JSON parse error: {exc}"],
                 "citation_results": [],
             }
 

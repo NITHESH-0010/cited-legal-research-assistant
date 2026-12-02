@@ -16,9 +16,9 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - `scripts/smoke_llm.py` — Standalone 8-question live smoke test script (uses `oos_tax` verbatim from `tests/calibration_queries.json`; not part of `pytest`).
 
 ## 3. Results (Mock-Tested Only)
-- **Fast `pytest -v` (mock/stub only):** **`26 passed, 2 deselected in 0.59s`**.
-- **Full `pytest -m "slow or not slow" -v` (mock/stub + PDF/index integration):** **`28 passed in 32.56s`**.
-- **Live smoke test (`scripts/smoke_llm.py`):** **Not run** (`LLM_PROVIDER='mock'` in `.env`; no live API key configured).
+- **Fast `pytest -v` (mock/stub only):** **`28 passed, 2 deselected in 0.62s`**.
+- **Full `pytest -m "slow or not slow" -v` (mock/stub + PDF/index integration):** **`30 passed in 25.17s`**.
+- **Live smoke test (`scripts/smoke_llm.py` with `gemini / gemini-2.5-flash`):** Connectivity probe and all 6 non-`HARD` questions returned `LLM_ERROR` (`ClientError: 404 NOT_FOUND` — `models/gemini-2.5-flash` is no longer available to new users; suggests `gemini-3.5-flash-lite`); both `HARD` questions (`oos_tax`, `section 8 of the RTI Act`) returned `REFUSAL` with `0` LLM calls.
 - **CLI (`python -m src.app.ask`) with `mock / mock`:**
   - `"what is the penalty for a personal data breach"` -> `Tier: OK`, `Status: REFUSAL` (mock default `answerable=False`), rewrote **3** queries.
   - `"section 66A"` -> `Tier: OK`, `Status: REFUSAL` (mock default), direct lookup of IT Sec `66A` (`omitted`), skipped rewrite.
@@ -32,7 +32,7 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **Retry-once-then-safe-refusal:** Failed citation validation triggers one corrective retry with the exact failure list; a second failure replaces the answer with a safe refusal (`UNVERIFIED`) and shows the retrieved sections.
 
 ## 5. Known Limitations
-- **Live smoke test not run:** All Day 3 tests and CLI checks ran against `LLM_PROVIDER=mock` or scripted mock responses; live Gemini/Anthropic/OpenAI prompt compliance, JSON formatting, and refusal behavior on `oos_tax` remain unverified until a live key is configured.
+- **Live Gemini model 404 (`gemini-2.5-flash`):** Running `scripts/smoke_llm.py` with `provider=gemini, model=gemini-2.5-flash` fails with `ClientError: 404 NOT_FOUND` (`models/gemini-2.5-flash` unavailable to new users; API suggests `models/gemini-3.5-flash-lite`). Live end-to-end cited answer generation remains unverified until `LLM_MODEL` in `.env` is updated to an active model.
 - **Mock default is a refusal:** With `LLM_PROVIDER=mock` (without `mock_responses`), `ask.py` returns `answerable=false` (`REFUSAL`) for all non-HARD queries.
 - **Page-level footnote attachment (from Day 1):** Footnotes are matched per page, so neighbouring sections on the same page can occasionally receive an adjacent footnote.
 
