@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from src.ingest.parse_acts import check_word_loss
+from src.ingest.parse_acts import audit_footnotes, check_word_loss
 
 SECTIONS_PATH = Path("data/processed/sections.json")
 
@@ -71,3 +71,33 @@ def test_no_word_loss():
     sections = _load_sections()
     losses = check_word_loss(sections)
     assert losses == [], f"Word loss detected: {losses}"
+
+
+def test_dpdp_sec_44_external_references():
+    sections = _load_sections()
+    sec_44 = next(
+        s for s in sections
+        if s["act_name"] == "Digital Personal Data Protection Act, 2023"
+        and s["section_number"] == "44"
+    )
+    ext = sec_44["external_references"]
+    assert sec_44["cross_references"] == []
+    assert any(
+        "Telecom Regulatory Authority of India Act" in r["act"] and r["section"] == "14"
+        for r in ext
+    )
+    assert any(
+        "Right to Information Act" in r["act"] and r["section"].startswith("8")
+        for r in ext
+    )
+    assert any(
+        "Information Technology Act" in r["act"] and r["section"] == "43A"
+        for r in ext
+    )
+
+
+def test_footnote_audit_zero_unaccounted():
+    sections = _load_sections()
+    audit = audit_footnotes(sections)
+    for act_name, stats in audit.items():
+        assert stats["unaccounted"] == [], f"Unaccounted footnotes in {act_name}: {stats['unaccounted']}"
