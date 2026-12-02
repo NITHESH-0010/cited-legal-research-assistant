@@ -43,7 +43,7 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **Small live sample (`n=11` distinct questions) & what `VERIFIED` means:** `VERIFIED` guarantees that every cited section exists in `sections.json` and the provided context, every quote matches verbatim after normalization, omitted status is disclosed, and every sentence has a citation; it does not by itself guarantee legal completeness beyond the retrieved top-8 sections (comprehensive evaluation is planned for Day 5 with 25+ questions).
 - **Schedule amount/breach pairing is not machine-checked:** The validator checks that quoted Schedule amounts/phrases appear verbatim in the DPDP Schedule text, but does not verify that a quoted rupee cap corresponds to the specific breach row described in the sentence.
 - **Q6 and Q11 answers are thinner than in Run C:** Tightening the prompt to keep absence statements out of cited sentences made Q6 (`section 43A`) and Q11 (`Is section 43A of the IT Act still in force?`) shorter, with Q6 relying on a title-only quote warning.
-- **LLM non-determinism across uncached runs (item 5):** Even with `temperature=0.0`, `smoke_llm --extra --only 1,3,6,11 --repeat 3 --no-cache` produced `identical_to_run_1=False` on Runs 2 and 3 for all 4 questions (varying citation counts such as `5/5` vs `2/2` on Q1 and `2/2` vs `1/1` on Q6), though all 12/12 runs remained `VERIFIED` with `retries=0`.
+- **LLM non-determinism across uncached runs (Run E vs Run F):** In Run E (without `seed`), `smoke_llm --extra --only 1,3,6,11 --repeat 3 --no-cache` produced `identical_to_run_1=False` on Runs 2 and 3 for all 4 questions. In Run F, passing `seed=0` (`LLM_SEED=0`) to Gemini made Q1 and Q3 `identical_to_run_1=True` across all `3/3` uncached runs (though Gemini's `seed` is documented as best-effort).
 - **Title-only quote warning on Q6:** On `"section 43A"`, the model quoted only the section heading (`"Compensation for failure to protect data"`), triggering a non-failing validator warning.
 - **Earlier 404 on `gemini-2.5-flash`:** `gemini-2.5-flash` is unavailable to new users (`404 NOT_FOUND`); live verification used `gemini-3.5-flash-lite`.
 - **No court-case or commencement-date lookup:** Case law and Gazette commencement notifications are outside the two-Act PDF corpus (correctly refused or flagged in `limitations`).
@@ -63,5 +63,12 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 .\.venv\Scripts\python.exe -m scripts.smoke_llm
 ```
 
-## 7. Plan for Day 4
+## 7. Run F Hardening Results
+- **Secret scan (`python -m scripts.security_scan`):** `PASS` — `.env` and `data/cache/` confirmed untracked and ignored; `0` findings across `41` tracked files, `28` cache files, and full `git log -p --all` history (including exact `LLM_API_KEY` environment value check).
+- **Robust JSON parsing & rate-limit backoff:** `_parse_llm_json()` accepts raw JSON, ` ```json ` fences, and prose-wrapped JSON; unparseable output triggers one `"return valid JSON only"` retry and otherwise labels `UNVERIFIED` with `"unparseable output"` while showing retrieved sections. `429` errors trigger backoff in `LLMClient.complete()` without incrementing validation `retries`.
+- **Tests:** Fast `pytest -v`: **`37 passed, 2 deselected in 1.32s`**; Full `pytest -m "slow or not slow" -v`: **`39 passed in 46.43s`**.
+- **Latency (`smoke_llm --extra --timing`, cache off, `11` questions):** Total `31.66s`; LLM-path (`n=6`): `median=4.06s`, `max=4.69s`; Direct-lookup (`n=3`): `median=2.54s`, `max=2.56s`; `HARD` refusals (`n=2`): `0.00s`.
+- **Seed (`LLM_SEED=0` in Gemini `GenerateContentConfig` + cache key):** On `--only 1,3 --repeat 3 --no-cache`, both Q1 (`3/3` citations) and Q3 (`3/3` citations) achieved `identical_to_run_1=True` on all `3/3` uncached runs.
+
+## 8. Plan for Day 4
 - Build the Streamlit UI (`src/app/`) displaying the cited answer, `VERIFIED`/`REFUSAL`/`UNVERIFIED` status, side-by-side source section text, refusal handling, and "not legal advice" disclaimer.

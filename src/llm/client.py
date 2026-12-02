@@ -43,6 +43,7 @@ class LLMClient:
         cache_dir: Path = CACHE_DIR,
         use_cache: bool = True,
         mock_responses: list[str] | None = None,
+        seed: int | None = None,
     ) -> None:
         load_dotenv()
         self.provider = (provider or os.getenv("LLM_PROVIDER", "mock")).strip().lower()
@@ -56,6 +57,8 @@ class LLMClient:
         self.cache_dir = cache_dir
         self.use_cache = use_cache
         self.mock_responses = list(mock_responses) if mock_responses is not None else None
+        raw_seed = os.getenv("LLM_SEED", "0").strip() if seed is None else str(seed)
+        self.seed = int(raw_seed) if raw_seed != "" else 0
         self.call_count = 0
 
     @staticmethod
@@ -84,7 +87,7 @@ class LLMClient:
     def _cache_path(
         self, system: str, user: str, json_mode: bool, temperature: float = 0.0
     ) -> Path:
-        payload = f"{self.provider}\0{self.model}\0{json_mode}\0{float(temperature)}\0{system}\0{user}"
+        payload = f"{self.provider}\0{self.model}\0{json_mode}\0{float(temperature)}\0{self.seed}\0{system}\0{user}"
         digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
         return self.cache_dir / f"{digest}.json"
 
@@ -201,6 +204,7 @@ class LLMClient:
         cfg_kwargs: dict[str, Any] = {
             "system_instruction": system,
             "temperature": float(temperature),
+            "seed": int(self.seed),
         }
         if json_mode:
             cfg_kwargs["response_mime_type"] = "application/json"

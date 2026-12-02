@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from src.llm.client import LLMClient, LLMError, get_default_client
@@ -109,6 +110,45 @@ def build_llm_context(ctx: dict[str, Any], all_sections_by_key: dict[str, dict[s
     return "\n\n".join(blocks)
 
 
+def _parse_llm_json(raw: str) -> dict[str, Any]:
+    """Parse JSON from raw LLM output, stripping markdown fences or leading/trailing prose."""
+    text = raw.strip()
+    if not text:
+        raise ValueError("unparseable output: empty response")
+
+    # 1. Direct JSON object
+    try:
+        obj = json.loads(text)
+        if isinstance(obj, dict):
+            return obj
+    except json.JSONDecodeError:
+        pass
+
+    # 2. Markdown ```json ... ``` or ``` ... ``` fence
+    fence_match = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, flags=re.DOTALL | re.IGNORECASE)
+    if fence_match:
+        try:
+            obj = json.loads(fence_match.group(1))
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            pass
+
+    # 3. Leading/trailing prose around outermost { ... }
+    first_brace = text.find("{")
+    last_brace = text.rfind("}")
+    if first_brace != -1 and last_brace > first_brace:
+        candidate = text[first_brace : last_brace + 1]
+        try:
+            obj = json.loads(candidate)
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            pass
+
+    raise ValueError("unparseable output")
+
+
 def generate_answer(
     query: str,
     searcher: Any,
@@ -157,12 +197,19 @@ def generate_answer(
         if attempt == 1:
             retries = 1
             err_list = "\n".join(f"- {f}" for f in val_report["failures"])
-            prompt_to_send = (
-                f"{user_prompt}\n\n"
-                f"PREVIOUS ATTEMPT FAILED CITATION VALIDATION FOR THESE REASONS:\n{err_list}\n"
-                "Fix every issue above using ONLY exact verbatim quotes from the provided sections, "
-                "or set answerable=false."
-            )
+            if any("unparseable output" in f.lower() for f in val_report["failures"]):
+                prompt_to_send = (
+                    f"{user_prompt}\n\n"
+                    f"PREVIOUS ATTEMPT FAILED ({err_list}).\n"
+                    "Return valid JSON only matching the required schema."
+                )
+            else:
+                prompt_to_send = (
+                    f"{user_prompt}\n\n"
+                    f"PREVIOUS ATTEMPT FAILED CITATION VALIDATION FOR THESE REASONS:\n{err_list}\n"
+                    "Fix every issue above using ONLY exact verbatim quotes from the provided sections, "
+                    "or set answerable=false."
+                )
         try:
             raw = llm.complete(
                 ANSWER_SYSTEM_PROMPT,
@@ -170,7 +217,7 @@ def generate_answer(
                 json_mode=True,
                 temperature=0.0,
             )
-            parsed = json.loads(raw)
+            parsed = _parse_llm_json(raw)
             val_report = validate_answer(parsed, context_sections, searcher.sections_by_key)
             if not val_report["valid"]:
                 attempt_label = "UNVERIFIED"
@@ -231,16 +278,17 @@ def generate_answer(
                 "limitations": err_msg,
                 "context": ctx,
             }
-        except json.JSONDecodeError as exc:
+        except (json.JSONDecodeError, ValueError) as exc:
             llm.invalidate_cache(
                 ANSWER_SYSTEM_PROMPT,
                 prompt_to_send,
                 json_mode=True,
                 temperature=0.0,
             )
+            reason_msg = "unparseable output" if "unparseable output" in str(exc) else f"unparseable output: {exc}"
             val_report = {
                 "valid": False,
-                "failures": [f"JSON parse error: {exc}"],
+                "failures": [reason_msg],
                 "warnings": [],
                 "citation_results": [],
             }
@@ -256,6 +304,7 @@ def generate_answer(
             )
 
     if not val_report["valid"]:
+        is_unparseable = any("unparseable output" in f.lower() for f in val_report["failures"])
         return {
             "query": query,
             "tier": ctx["low_confidence_tier"],
@@ -269,7 +318,11 @@ def generate_answer(
             "validation_failures": val_report["failures"],
             "warnings": val_report.get("warnings", []),
             "attempts": attempts,
-            "limitations": "Validation failed after retry; showing retrieved sections instead.",
+            "limitations": (
+                "unparseable output after retry; showing retrieved sections instead."
+                if is_unparseable
+                else "Validation failed after retry; showing retrieved sections instead."
+            ),
             "context": ctx,
         }
 

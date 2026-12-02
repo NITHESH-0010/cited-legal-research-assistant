@@ -11,7 +11,7 @@ Every claim is backed by an exact section citation and quoted text from the sour
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
 ## Current Status
-- **Day 3 Complete (Day 4 not started):** Provider-agnostic LLM wrapper (`mock` | `gemini` | `anthropic` | `openai`), query rewriting, `amended_by` corpus linkage, cited answer generation, automated citation validator (retry-once-then-refuse), `src.app.ask` CLI, and `21/21` `pytest` checks (`19` fast in `0.55s`) are complete.
+- **Day 3 Hardening (Run F, Day 4 not started):** Provider-agnostic LLM wrapper (`mock` | `gemini` | `anthropic` | `openai`), query rewriting, `amended_by` corpus linkage, cited answer generation (`temperature=0`, `seed` support), automated citation validator + robust JSON parsing + retry-once-then-refuse, `src.app.ask` CLI, `scripts/smoke_llm.py`, `scripts/security_scan.py`, and `39/39` `pytest` checks (`37` fast in `1.32s`) are complete.
 
 ## Daily Reports
 - [DAY1_REPORT.md](DAY1_REPORT.md) — Day 1 scaffold, PDF ingestion, schedule table extraction, verification, and test results.
@@ -34,11 +34,20 @@ Every claim is backed by an exact section citation and quoted text from the sour
    pip install -r requirements.txt
    ```
 
-3. Configure environment variables:
+3. Configure environment variables (`.env` in the repository root, ignored by git):
    ```bash
    cp .env.example .env
    ```
-   Defaults include `EMBED_MODEL=BAAI/bge-small-en-v1.5` and `TOP_K=5`. Fill in your LLM provider settings in `.env` from Day 3 onwards.
+   Defaults include `EMBED_MODEL=BAAI/bge-small-en-v1.5` and `TOP_K=5`.
+
+   **LLM Provider Setup (`.env` in repository root):**
+   - `LLM_PROVIDER`: `mock` (offline deterministic tests), `gemini` (Google GenAI), `anthropic`, or `openai`.
+   - `LLM_MODEL`:
+     - For `gemini`, model availability depends on your API key/tier (e.g. `gemini-3.5-flash-lite`; older or restricted models like `gemini-2.5-flash` may return `404 NOT_FOUND` if unavailable to your key—if you see `404`, switch `LLM_MODEL` to an available model for your account).
+     - For `anthropic` / `openai`, set a valid chat model (e.g. `claude-3-5-sonnet-latest`, `gpt-4o-mini`).
+   - `LLM_API_KEY`: paste your provider API key in `.env` **only** (never commit `.env` or put keys in docs/code).
+   - `LLM_SEED`: optional integer seed (default `0`, passed to Gemini when supported).
+   - `LLM_TIMEOUT=60`, `LLM_MAX_RETRIES=2`.
 
 ## Usage
 
@@ -61,11 +70,20 @@ python -m src.retrieval.cli "what is the penalty for a personal data breach" --k
 python -m src.retrieval.cli "rights of a data principal" --act dpdp
 ```
 
-### 4. Ask Cited Questions via CLI (Day 3)
-Configure `LLM_PROVIDER` (`mock` | `gemini` | `anthropic` | `openai`), `LLM_MODEL`, and `LLM_API_KEY` in `.env`, then run:
+### 4. Ask Cited Questions & Run Live Smoke Test (Day 3)
+Configure `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` in `.env` (at the repository root), then run:
 ```bash
 python -m src.app.ask "what is the penalty for a personal data breach"
 python -m src.app.ask "section 66A" --show-context
+```
+Run the live smoke test (11 distinct questions with `--extra`, optional `--timing`, `--repeat N --no-cache`, `--show-answers`):
+```bash
+python -m scripts.smoke_llm --extra --show-answers
+python -m scripts.smoke_llm --extra --timing
+```
+Run the repository secret scanner:
+```bash
+python -m scripts.security_scan
 ```
 
 ### 5. Run Tests & Evaluation

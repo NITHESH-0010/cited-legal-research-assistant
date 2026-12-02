@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import statistics
 import time
 from pathlib import Path
 
 from src.llm.answer import generate_answer
 from src.llm.client import LLMClient, LLMError
+from src.retrieval.query_utils import parse_direct_mentions
 from src.retrieval.search import LegalSearcher
 from src.validate.citations import format_citation_id
 
@@ -35,6 +37,7 @@ def main() -> None:
     parser.add_argument("--extra", action="store_true", help="Run 3 additional adversarial/edge questions")
     parser.add_argument("--repeat", type=int, default=1, help="Repeat each selected question N times")
     parser.add_argument("--no-cache", action="store_true", help="Disable LLM disk cache")
+    parser.add_argument("--timing", action="store_true", help="Disable cache and print per-question latency + summary")
     parser.add_argument(
         "--only",
         type=str,
@@ -43,7 +46,8 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    client = LLMClient(use_cache=not args.no_cache)
+    use_cache = not (args.no_cache or args.timing)
+    client = LLMClient(use_cache=use_cache)
     has_key = "yes" if bool(client._api_key) else "no"
     print(
         f"Configured provider={client.provider}, model={client.model}, "
@@ -115,26 +119,56 @@ def main() -> None:
                 )
         return
 
-    print(f"\n{'Question':<55} | {'Tier':<4} | {'Label':<10} | {'Ans':<5} | {'Val/Inv':<7} | {'Ret':<3} | {'Calls'}")
-    print("-" * 106)
+    header = f"\n{'Question':<55} | {'Tier':<4} | {'Label':<10} | {'Ans':<5} | {'Val/Inv':<7} | {'Ret':<3} | {'Calls':<5}"
+    if args.timing:
+        header += " | Sec"
+    print(header)
+    print("-" * (114 if args.timing else 106))
     failures: list[tuple[str, str]] = []
     details: list[tuple[int, dict]] = []
+    llm_path_times: list[float] = []
+    direct_times: list[float] = []
+    total_t0 = time.perf_counter()
 
     for q_idx, q in indexed_questions:
         before_calls = client.call_count
+        t0 = time.perf_counter()
         res = generate_answer(q, searcher=searcher, client=client, k=8)
+        elapsed = time.perf_counter() - t0
         calls_used = client.call_count - before_calls
         cits = res["citation_results"]
         valid_cnt = sum(1 for c in cits if c["valid"])
         inv_cnt = len(cits) - valid_cnt
         q_short = (q[:52] + "...") if len(q) > 55 else q
-        print(
+        row = (
             f"{q_short:<55} | {res['tier']:<4} | {res['verification_status']:<10} | "
-            f"{str(res['answerable']):<5} | {valid_cnt}/{inv_cnt:<5} | {res['retries']:<3} | {calls_used}"
+            f"{str(res['answerable']):<5} | {valid_cnt}/{inv_cnt:<5} | {res['retries']:<3} | {calls_used:<5}"
         )
+        if args.timing:
+            row += f" | {elapsed:.2f}s"
+            if res["tier"] != "HARD":
+                if parse_direct_mentions(q):
+                    direct_times.append(elapsed)
+                else:
+                    llm_path_times.append(elapsed)
+        print(row)
         if res.get("error_reason"):
             failures.append((q_short, res["error_reason"]))
         details.append((q_idx, res))
+
+    total_elapsed = time.perf_counter() - total_t0
+    if args.timing:
+        print(f"\nTotal elapsed: {total_elapsed:.2f}s")
+        if llm_path_times:
+            print(
+                f"LLM-path questions (n={len(llm_path_times)}): "
+                f"median={statistics.median(llm_path_times):.2f}s, max={max(llm_path_times):.2f}s"
+            )
+        if direct_times:
+            print(
+                f"Direct-lookup questions (n={len(direct_times)}): "
+                f"median={statistics.median(direct_times):.2f}s, max={max(direct_times):.2f}s"
+            )
 
     if failures:
         print("\nSanitized LLM_ERROR reasons:")

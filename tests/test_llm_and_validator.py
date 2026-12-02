@@ -477,3 +477,138 @@ def test_temperature_included_in_cache_key(tmp_path: Path):
     client.complete("sys", "same prompt", json_mode=True, temperature=0.0)
     client.complete("sys", "same prompt", json_mode=True, temperature=0.7)
     assert len(list(tmp_path.glob("*.json"))) == 2
+
+
+def test_seed_included_in_cache_key(tmp_path: Path):
+    c0 = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=True, seed=0)
+    c42 = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=True, seed=42)
+    c0.complete("sys", "same prompt", json_mode=True, temperature=0.0)
+    c42.complete("sys", "same prompt", json_mode=True, temperature=0.0)
+    assert len(list(tmp_path.glob("*.json"))) == 2
+
+
+def test_robust_json_parsing_fenced_and_prose(tmp_path: Path):
+    sec_map, secs = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    quote_43a = _eight_word_verbatim(s43a["text"])
+    stub = _make_stub_searcher(secs)
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "OK",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 1.0,
+        "top_term_overlap": 1.0,
+        "sections": [{**s43a, "match_type": "direct", "score": 1.0, "vector_similarity": 1.0}],
+        "related_sections": [],
+    }
+    payload = json.dumps(
+        {
+            "answerable": True,
+            "answer": "Section 43A imposes compensation [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": quote_43a}],
+            "limitations": "",
+        }
+    )
+    fenced = f"```json\n{payload}\n```"
+    prose = f"Here is the verified response:\n{payload}\nLet me know if you need more."
+
+    for raw_resp in (fenced, prose):
+        c = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, mock_responses=[raw_resp])
+        res = generate_answer("section 43A", searcher=stub, client=c)
+        assert res["verification_status"] == "VERIFIED"
+        assert res["retries"] == 0
+
+
+def test_unparseable_json_retries_and_unverified(tmp_path: Path):
+    sec_map, secs = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    quote_43a = _eight_word_verbatim(s43a["text"])
+    stub = _make_stub_searcher(secs)
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "OK",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 1.0,
+        "top_term_overlap": 1.0,
+        "sections": [{**s43a, "match_type": "direct", "score": 1.0, "vector_similarity": 1.0}],
+        "related_sections": [],
+    }
+    valid_json = json.dumps(
+        {
+            "answerable": True,
+            "answer": "Section 43A imposes compensation [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": quote_43a}],
+            "limitations": "",
+        }
+    )
+
+    # Garbage then valid -> succeeds on retry
+    c_recover = LLMClient(
+        provider="mock",
+        cache_dir=tmp_path,
+        use_cache=False,
+        mock_responses=["not json at all", valid_json],
+    )
+    res_ok = generate_answer("section 43A", searcher=stub, client=c_recover)
+    assert res_ok["verification_status"] == "VERIFIED"
+    assert res_ok["retries"] == 1
+    assert "unparseable output" in res_ok["attempts"][0]["failures"][0]
+
+    # Garbage twice -> UNVERIFIED with reason "unparseable output" and retrieved sections
+    c_fail = LLMClient(
+        provider="mock",
+        cache_dir=tmp_path,
+        use_cache=False,
+        mock_responses=["not json 1", "still not json 2"],
+    )
+    res_fail = generate_answer("section 43A", searcher=stub, client=c_fail)
+    assert res_fail["verification_status"] == "UNVERIFIED"
+    assert res_fail["retries"] == 1
+    assert "unparseable output" in res_fail["validation_failures"]
+    assert "unparseable output" in res_fail["limitations"]
+    assert len(res_fail["context"]["sections"]) == 1
+
+
+def test_rate_limit_429_backoff_not_validation_retry(tmp_path: Path, monkeypatch):
+    import src.llm.client as client_mod
+
+    sec_map, secs = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    quote_43a = _eight_word_verbatim(s43a["text"])
+    stub = _make_stub_searcher(secs)
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "OK",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 1.0,
+        "top_term_overlap": 1.0,
+        "sections": [{**s43a, "match_type": "direct", "score": 1.0, "vector_similarity": 1.0}],
+        "related_sections": [],
+    }
+    valid_json = json.dumps(
+        {
+            "answerable": True,
+            "answer": "Section 43A imposes compensation [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": quote_43a}],
+            "limitations": "",
+        }
+    )
+
+    sleeps: list[float] = []
+    monkeypatch.setattr(client_mod.time, "sleep", lambda sec: sleeps.append(sec))
+
+    calls = {"n": 0}
+    client = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, max_retries=2)
+
+    def _flaky_dispatch(system: str, user: str, json_mode: bool, temperature: float = 0.0) -> str:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
+        return valid_json
+
+    client._dispatch = _flaky_dispatch
+    res = generate_answer("section 43A", searcher=stub, client=client)
+    assert res["verification_status"] == "VERIFIED"
+    assert res["retries"] == 0
+    assert client.call_count == 2
+    assert len(sleeps) == 1 and sleeps[0] >= 15.0

@@ -1,22 +1,22 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 3 complete and live-verified (Run E: attempt history, `temperature=0`, Schedule display, `11` distinct smoke questions + `N=3` determinism check), Day 4 not started
-- **Last code commit:** `91f62a3` (2026-12-02 16:49:57 +0530)
+- **Status:** Day 3 hardening in progress (Run F), Day 4 not started
+- **Last code commit:** `9615e02` (2026-12-02 17:02:39 +0530)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
-  - Day 3 (Run E): LLM wrapper (`temperature=0.0` in cache key), rewrite, `amended_by`, validator + warnings, attempt history, `[DPDP Act, Schedule]` display -> `DAY3_REPORT.md`
+  - Day 3 (Run F): Secret scan (`PASS`), robust JSON parsing, `429` backoff, `LLM_SEED=0`, `--timing` (`median=4.06s` LLM / `2.54s` direct), `README.md` -> `DAY3_REPORT.md`
 - **Key numbers:**
-  - Tests: `33 passed, 2 deselected in 0.91s` (fast `pytest -v`), `35 passed in 42.75s` (full)
+  - Tests: `37 passed, 2 deselected in 1.32s` (fast `pytest -v`), `39 passed in 46.43s` (full)
   - Live smoke (`gemini-3.5-flash-lite`, `11` distinct): `8 VERIFIED, 3 REFUSAL (2 HARD, 1 OK-tier)`, `0` invalid citations
-  - Repeat (`--only 1,3,6,11 --repeat 3 --no-cache`): `12/12 VERIFIED`, `retries=0`, `identical_to_run_1=False` on Runs 2–3
+  - Seed stability (`LLM_SEED=0`, `--only 1,3 --repeat 3 --no-cache`): `3/3` identical on Q1 and `3/3` on Q3
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
   - Paraphrase eval (`n=12`): `hit@5 = 91.7%`, `recall@5 = 48.5%`, `recall@5+related = 58.9%`
   - Gate (`src/retrieval/config.py`): `HARD_LOW < 0.53` (or out-of-corpus Act), `SOFT_LOW < 0.70` or `overlap < 0.35`
 - **Public interfaces for Day 4:**
   - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`) -> `VERIFIED`/`REFUSAL`/`UNVERIFIED`/`LLM_ERROR` + `warnings` + `attempts`
-  - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm [--show-answers] [--extra] [--only ...] [--repeat N] [--no-cache]`
+  - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm [--show-answers] [--extra] [--timing] [--repeat N] [--no-cache]`
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
 - **Open issues:** IT Sec 43A vs DPDP Sec 44(2)(a) commencement not in corpus; Schedule amount/breach pairing not machine-checked
 - **Next action:** Day 4 Streamlit UI, refusal handling, and disclaimer
@@ -74,6 +74,7 @@
 | 2026-12-02 16:44 IST | Day 3 Run C: added --show-answers and --extra to smoke_llm.py, ran live smoke with gemini/gemini-3.5-flash-lite (6/6 VERIFIED, 2/2 HARD REFUSAL, 4/4 extra pass, 0 retries, 0 invalid citations), updated DAY3_REPORT.md & PROGRESS.md | scripts/smoke_llm.py, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-02 16:50 IST | Day 3 Run D: tightened system prompt (absence statements only in limitations, no legal conclusions), added non-failing validator warnings (title-only/<5-word quote, 'not stated'/'not provided' cited sentence), 2 new tests (32/32 passed), re-ran live smoke (12/12 pass) | src/llm/answer.py, src/validate/citations.py, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-02 17:02 IST | Day 3 Run E: recorded full attempt history on retries, added temperature=0.0 to rewrite/answer/cache-key, formatted Schedule as [DPDP Act, Schedule], deduped --extra to 11 distinct questions, added --repeat/--no-cache/--only + N=3 benchmark (12/12 VERIFIED), 3 new tests (35/35 passed) | src/llm/client.py, src/llm/rewrite.py, src/llm/answer.py, src/validate/citations.py, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, PROGRESS.md | Done |
+| 2026-12-02 17:31 IST | Day 3 Run F: added scripts/security_scan.py (PASS), robust fenced/prose JSON parsing + 'unparseable output' retry, 429 backoff test, LLM_SEED=0 (3/3 identical on Q1 & Q3), --timing latency stats (4.06s LLM / 2.54s direct), README setup, 4 new tests (39/39 passed) | scripts/security_scan.py, src/llm/client.py, src/llm/answer.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, README.md, DAY3_REPORT.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
