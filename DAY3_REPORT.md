@@ -70,5 +70,13 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **Latency (`smoke_llm --extra --timing`, cache off, `11` questions):** Total `31.66s`; LLM-path (`n=6`): `median=4.06s`, `max=4.69s`; Direct-lookup (`n=3`): `median=2.54s`, `max=2.56s`; `HARD` refusals (`n=2`): `0.00s`.
 - **Seed (`LLM_SEED=0` in Gemini `GenerateContentConfig` + cache key):** On `--only 1,3 --repeat 3 --no-cache`, both Q1 (`3/3` citations) and Q3 (`3/3` citations) achieved `identical_to_run_1=True` on all `3/3` uncached runs.
 
-## 8. Plan for Day 4
+## 8. Run G Battery Measurement (Counts Only)
+- **Battery size:** `25` questions (`Q1`–`Q11` x 1 run at `seed=0` = `11` runs; `B1`–`B14` x 3 runs at `seed=0,1,2` = `42` runs; `53` total uncached runs; see `BATTERY_REPORT.md`).
+- **Q1–Q11 (`11` runs):** `8 VERIFIED`, `3 REFUSAL`, `0 UNVERIFIED`; `1` flag (`AMENDED_BY_UNCITED` on `Q3`).
+- **B1–B14 (`42` runs across 3 seeds):** `19 VERIFIED`, `20 REFUSAL`, `3 UNVERIFIED`; `11/14` questions achieved `3/3` seed label agreement (`9/14` had `1.0` cited-section Jaccard), `3/14` (`B9`, `B11`, `B12`) had `2/3` agreement.
+- **Post-hoc flags (`16` total across all `53` runs):** `AMENDED_BY_UNCITED`: `8`, `BEHAVIOR_MISMATCH`: `3`, `LOW_QUOTE_OVERLAP`: `3`, `UNQUOTED_NUM`: `2`, `ADVICE_PHRASE`: `0`.
+- **Gold coverage:** `no gold` (`tests/gold_sections.json` contains only placeholder `?` entries).
+- **Tests:** Fast `pytest -v`: **`38 passed, 2 deselected in 0.74s`**; Full `pytest -m "slow or not slow" -v`: **`40 passed in 40.71s`**.
+
+## 9. Plan for Day 4
 - Build the Streamlit UI (`src/app/`) displaying the cited answer, `VERIFIED`/`REFUSAL`/`UNVERIFIED` status, side-by-side source section text, refusal handling, and "not legal advice" disclaimer.

@@ -1,0 +1,15 @@
+{
+    "Q1": {
+        "must_cite": [
+            "IT Act, Sec ?",
+            "DPDP Act, Sec ?"
+        ],
+        "note": "why"
+    },
+    "B8": {
+        "must_cite": [
+            "DPDP Act, Sec ?"
+        ],
+        "note": "..."
+    }
+}
