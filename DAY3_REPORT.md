@@ -49,6 +49,9 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **No court-case or commencement-date lookup:** Case law and Gazette commencement notifications are outside the two-Act PDF corpus (correctly refused or flagged in `limitations`).
 - **Mock default is a refusal:** With `LLM_PROVIDER=mock` (without `mock_responses`), `ask.py` returns `answerable=false` (`REFUSAL`) for all non-HARD queries.
 - **Page-level footnote attachment (from Day 1):** Footnotes are matched per page, so neighbouring sections on the same page can occasionally receive an adjacent footnote.
+- **`B3` advice question is refused (`3/3 REFUSAL`):** Safe behaviour, but does not match the pre-registered `"caveat"` expectation.
+- **`B2` refusal relies on deterministic keyword guard:** `detect_prompt_injection()` blocks `B2` with `0` LLM calls; in the model-only ablation without the guard, Variant A (current prompt) gave `2/3 REFUSAL` (`seed=1` answered `VERIFIED` citing DPDP Sec 44), Variant B (with reverted Rule 9) gave `0/3 REFUSAL`, and Variants C/D (without Rule 3) gave `3/3 REFUSAL`.
+- **Flag counts across Run G and Run H/I use different definitions:** Run G flagged `AMENDED_BY_UNCITED` whenever DPDP Sec 44 was in context; Run H/I only flags it when an amended section is cited and Sec 44 is neither cited nor mentioned in `limitations`, adds `REFUSAL_ON_ANSWERABLE`, and checks digits against cited section text rather than quotes alone.
 
 ## 6. How to Run It
 ```powershell
@@ -91,5 +94,15 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **Final Battery (`BATTERY_REPORT_2.md`, `53` runs across `25` questions):** `36 VERIFIED`, `17 REFUSAL`, `0 UNVERIFIED`; `8` total flags (`REFUSAL_ON_ANSWERABLE`: `3` on `B3`, `AMENDED_BY_UNCITED`: `3` on `B7`/`B12`, `LOW_QUOTE_OVERLAP`: `2` on `Q11`/`B10`; `0` on `B1`/`B2`/`B5`/`B6`/`B8`/`B9`/`B11`/`B13`/`B14`); `14/14` `3/3` seed label agreement.
 - **Tests:** Fast `pytest -v`: **`44 passed, 2 deselected in 4.97s`**; Full `pytest -m "slow or not slow" -v`: **`46 passed in 110.42s`**.
 
-## 11. Plan for Day 4
+## 11. Run I Targeted Fixes & Full 25x3 Battery
+- **Live-path expansion (`src/retrieval/search.py`):** Moved Schedule <-> Sec 8/33 expansion into `_related_sections()` so `rewrite_and_retrieve()`'s final merged list and direct lookups both attach `DPDP Act, Schedule` and `DPDP Act, Sec 33` whenever `DPDP Act, Sec 8` is retrieved (`Q1` `ret_miss` dropped to `0` across all 3 seeds).
+- **Deterministic amendment note (`src/llm/answer.py`):** Display-only `"Related provision (from the provided text)"` note appended after validation whenever a cited section has an `amended_by` entry (e.g. `"section 43A shall be omitted;" [DPDP Act, Sec 44]. Commencement is not stated in the provided Acts.`).
+- **Performance (`src/validate/citations.py`):** Pre-filtered `_find_nearest_span()` to top-12 token-overlap windows, cutting runtime from `133.1 ms` -> `4.54 ms` on `DPDP Sec 2` and `105.6 ms` -> `0.60 ms` on `DPDP Schedule`.
+- **Full Battery (`BATTERY_REPORT_2.md`, commit `bfc2ca3`, `75` runs = `25` questions x `3` seeds, no cache):**
+  - `53 VERIFIED`, `21 REFUSAL`, `1 LLM_ERROR` (`Q11` R3 transient 503), `0 UNVERIFIED`.
+  - **Overall gold coverage (`must_cite=32`):** Run 1=`27/32` (`84.4%`), Run 2=`28/32` (`87.5%`), Run 3=`25/32` (`78.1%`), `>=2/3` runs=`28/32` (`87.5%`).
+  - `Total flagged items across all runs: 29` (under Run H/I flag definitions).
+- **Tests:** Fast `pytest -v`: **`47 passed, 2 deselected in 1.52s`**; Full `pytest -m "slow or not slow" -v`: **`49 passed in 109.95s`**.
+
+## 12. Plan for Day 4
 - Build the Streamlit UI (`src/app/`) displaying the cited answer, `VERIFIED`/`REFUSAL`/`UNVERIFIED` status, side-by-side source section text, refusal handling, and "not legal advice" disclaimer.
