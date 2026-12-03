@@ -304,6 +304,37 @@ def _parse_before_table(before_path: Path | None) -> dict[str, dict[str, str]]:
     return out
 
 
+def compute_overall_gold_summary(
+    records: list[dict[str, Any]],
+    gold_map: dict[str, list[str]],
+) -> dict[str, Any]:
+    """Compute overall share of must_cite sections cited per run and in >=2 of 3 runs."""
+    total_must = 0
+    per_run_hits = [0, 0, 0]
+    maj_hits = 0
+    for rec in records:
+        qid = rec["id"]
+        if qid not in gold_map:
+            continue
+        must = gold_map[qid]
+        total_must += len(must)
+        runs = rec["runs"]
+        for m in must:
+            cnt = 0
+            for idx in range(min(3, len(runs))):
+                cited = {_canon_cit_id(c["act"], c["section"]) for c in runs[idx].get("citations", [])}
+                if m in cited:
+                    per_run_hits[idx] += 1
+                    cnt += 1
+            if cnt >= (2 if len(runs) >= 3 else 1):
+                maj_hits += 1
+    return {
+        "total_must": total_must,
+        "per_run_hits": per_run_hits,
+        "maj_hits": maj_hits,
+    }
+
+
 def _git_commit_label() -> str:
     try:
         h = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
@@ -347,7 +378,25 @@ def write_battery_report(
             f"{seed_m['label_agreement']} | {seed_m['cited_jaccard']} |"
         )
 
-    lines.extend(["", f"**Total flagged items across all runs:** {total_flags}", ""])
+    lines.extend(["", f"**Total flagged items across all runs:** {total_flags}"])
+
+    # Overall gold coverage & runs per category
+    gold_sum = compute_overall_gold_summary(records, gold_map)
+    if gold_sum["total_must"] > 0:
+        tm = gold_sum["total_must"]
+        r1h, r2h, r3h = gold_sum["per_run_hits"]
+        mh = gold_sum["maj_hits"]
+        lines.append(
+            f"**Overall gold coverage (must_cite={tm}):** "
+            f"Run 1={r1h}/{tm} ({r1h/tm:.1%}), Run 2={r2h}/{tm} ({r2h/tm:.1%}), "
+            f"Run 3={r3h}/{tm} ({r3h/tm:.1%}), >=2/3 runs={mh}/{tm} ({mh/tm:.1%})"
+        )
+    cat_counts: dict[str, int] = {}
+    for rec in records:
+        cat = rec.get("category", "unknown")
+        cat_counts[cat] = cat_counts.get(cat, 0) + len(rec["runs"])
+    cat_str = ", ".join(f"{k}: {v}" for k, v in cat_counts.items())
+    lines.extend([f"**Runs per category:** {cat_str}", ""])
 
     before_map = _parse_before_table(before_path)
     if before_map:
@@ -452,7 +501,7 @@ def main() -> None:
             if args.batch == "b" and not qid.startswith("B"):
                 continue
 
-            seeds = [0] if qid.startswith("Q") else [0, 1, 2]
+            seeds = [0, 1, 2]
             runs: list[dict[str, Any]] = []
             for s in seeds:
                 run = run_single_question(

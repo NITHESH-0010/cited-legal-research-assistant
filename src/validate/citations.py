@@ -62,17 +62,33 @@ def normalize_for_quote(text: str) -> str:
 
 
 def _find_nearest_span(quote: str, section_text: str) -> str:
-    """Return the closest verbatim substring in section_text to quote using fuzzy matching."""
+    """Return the closest verbatim substring in section_text to quote using token pre-filtering + fuzzy match."""
     word_matches = list(re.finditer(r"\S+", section_text))
     if not word_matches:
         return section_text[:160].strip()
     q_words = quote.split()
     win_len = max(5, min(len(word_matches), len(q_words) + 2))
     norm_q = normalize_for_quote(quote)
+    q_tokens = set(re.findall(r"[a-z0-9]+", norm_q))
+
+    max_start = max(1, len(word_matches) - win_len + 1)
+    if max_start <= 20 or not q_tokens:
+        candidate_starts = list(range(max_start))
+    else:
+        # Fast O(N) token-overlap pre-filter to top 12 candidate windows
+        norm_tokens = [re.sub(r"[^a-z0-9]", "", m.group(0).lower()) for m in word_matches]
+        scored: list[tuple[int, int]] = []
+        for start in range(max_start):
+            win_toks = set(norm_tokens[start : start + win_len])
+            overlap = len(q_tokens & win_toks)
+            if overlap > 0:
+                scored.append((overlap, start))
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        candidate_starts = [s for _, s in scored[:12]] or [0]
+
     best_ratio = -1.0
     best_span = section_text[:160].strip()
-    step = 1 if len(word_matches) <= 300 else 2
-    for start in range(0, max(1, len(word_matches) - win_len + 1), step):
+    for start in candidate_starts:
         end = min(len(word_matches) - 1, start + win_len - 1)
         span = section_text[word_matches[start].start() : word_matches[end].end()]
         ratio = SequenceMatcher(None, norm_q, normalize_for_quote(span)).ratio()

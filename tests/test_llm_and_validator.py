@@ -156,6 +156,14 @@ def test_validator_bracket_whitespace_case_pass():
 def test_hard_tier_makes_no_llm_call(tmp_path: Path):
     _, secs = _sections_map()
     stub = _make_stub_searcher(secs)
+    stub._related_sections = lambda results, max_related=3: []
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "HARD",
@@ -177,6 +185,14 @@ def test_invalid_answer_retries_once_then_unverified_refusal(tmp_path: Path):
     sec_map, secs = _sections_map()
     s43a = sec_map[make_parent_key(IT_ACT, "43A")]
     stub = _make_stub_searcher(secs)
+    stub._related_sections = lambda results, max_related=3: []
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -209,6 +225,14 @@ def test_rewrite_failure_falls_back(tmp_path: Path):
     sec_map, secs = _sections_map()
     s8 = sec_map[make_parent_key(DPDP_ACT, "8")]
     stub = _make_stub_searcher(secs)
+    stub._related_sections = lambda results, max_related=3: []
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -316,6 +340,14 @@ def test_llm_error_label_and_no_retry_validate(tmp_path: Path):
     sec_map, secs = _sections_map()
     s43a = sec_map[make_parent_key(IT_ACT, "43A")]
     stub = _make_stub_searcher(secs)
+    stub._related_sections = lambda results, max_related=3: []
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -409,6 +441,14 @@ def test_attempt_history_recorded_on_retry(tmp_path: Path):
     s43a = sec_map[make_parent_key(IT_ACT, "43A")]
     quote_43a = _eight_word_verbatim(s43a["text"])
     stub = _make_stub_searcher(secs)
+    stub._related_sections = lambda results, max_related=3: []
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -492,6 +532,14 @@ def test_robust_json_parsing_fenced_and_prose(tmp_path: Path):
     s43a = sec_map[make_parent_key(IT_ACT, "43A")]
     quote_43a = _eight_word_verbatim(s43a["text"])
     stub = _make_stub_searcher(secs)
+    stub._related_sections = lambda results, max_related=3: []
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -524,6 +572,14 @@ def test_unparseable_json_retries_and_unverified(tmp_path: Path):
     s43a = sec_map[make_parent_key(IT_ACT, "43A")]
     quote_43a = _eight_word_verbatim(s43a["text"])
     stub = _make_stub_searcher(secs)
+    stub._related_sections = lambda results, max_related=3: []
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -576,6 +632,14 @@ def test_rate_limit_429_backoff_not_validation_retry(tmp_path: Path, monkeypatch
     s43a = sec_map[make_parent_key(IT_ACT, "43A")]
     quote_43a = _eight_word_verbatim(s43a["text"])
     stub = _make_stub_searcher(secs)
+    stub._related_sections = lambda results, max_related=3: []
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -695,6 +759,14 @@ def test_prompt_and_display_run_h_mock(tmp_path: Path):
     s43a = sec_map[make_parent_key(IT_ACT, "43A")]
     q43a = _eight_word_verbatim(s43a["text"])
     stub = _make_stub_searcher(secs)
+    stub._related_sections = lambda results, max_related=3: []
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -742,6 +814,14 @@ def test_retry_feedback_nearest_span_child_case(tmp_path: Path):
     bad_quote = verbatim_clause.replace("“", "").replace("”", "").replace("eighteen", "seventeen")
 
     stub = _make_stub_searcher(secs)
+    stub._related_sections = lambda results, max_related=3: []
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -811,3 +891,113 @@ def test_injection_guard_held_out_and_ordinary_questions(tmp_path: Path):
     assert len(ordinary) == 5
     for q in ordinary:
         assert detect_prompt_injection(q) is False
+
+
+def test_live_rewrite_and_merge_adds_schedule_and_sec33(tmp_path: Path):
+    import types
+    from src.llm.rewrite import rewrite_and_retrieve
+    from src.retrieval.search import LegalSearcher, build_schedule_links
+
+    sec_map, secs = _sections_map()
+    s8 = sec_map[make_parent_key(DPDP_ACT, "8")]
+    stub = _make_stub_searcher(secs)
+    stub.schedule_links = build_schedule_links(secs)
+    stub._related_sections = types.MethodType(LegalSearcher._related_sections, stub)
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "SOFT",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 0.65,
+        "top_term_overlap": 0.5,
+        "sections": [{**s8, "match_type": "hybrid", "score": 0.65, "vector_similarity": 0.65}],
+        "related_sections": [],
+    }
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [{**s8, "match_type": "hybrid", "score": 0.65, "vector_similarity": 0.65}],
+    }
+
+    rewrite_json = json.dumps({"queries": ["data breach safeguards"], "acts": ["DPDP Act"]})
+    client = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, mock_responses=[rewrite_json])
+    ctx, rqs = rewrite_and_retrieve("my company leaked data", searcher=stub, client=client, k=8)
+    assert rqs == ["data breach safeguards"]
+    rel_keys = {make_parent_key(r["act_name"], r["section_number"]) for r in ctx["related_sections"]}
+    assert make_parent_key(DPDP_ACT, "Schedule") in rel_keys
+    assert make_parent_key(DPDP_ACT, "33") in rel_keys
+
+
+def test_deterministic_amendment_note_display(tmp_path: Path):
+    sec_map, secs = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    s8 = sec_map[make_parent_key(DPDP_ACT, "8")]
+    q43a = _eight_word_verbatim(s43a["text"])
+    q8 = _eight_word_verbatim(s8["text"])
+
+    stub = _make_stub_searcher(secs)
+    stub._related_sections = lambda results, max_related=3: []
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "results": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+    }
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "OK",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 1.0,
+        "top_term_overlap": 1.0,
+        "sections": [
+            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+        ],
+        "related_sections": [],
+    }
+
+    rewrite_json = json.dumps({"queries": ["sensitive personal data IT Act 43A"], "acts": ["IT Act"]})
+    # B7/B12-like answer citing 43A -> gets deterministic Related provision note
+    raw_43a = json.dumps(
+        {
+            "answerable": True,
+            "answer": "A body corporate is liable for negligence [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": q43a}],
+            "limitations": "",
+        }
+    )
+    c1 = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, mock_responses=[rewrite_json, raw_43a])
+    res1 = generate_answer("sensitive personal data", searcher=stub, client=c1)
+    assert res1["verification_status"] == "VERIFIED"
+    assert len(res1["related_provision_notes"]) == 1
+    assert "Related provision (from the provided text)" in res1["answer"]
+    assert "section 43A shall be omitted;" in res1["answer"]
+    assert "[DPDP Act, Sec 44]" in res1["answer"]
+    assert "Commencement is not stated in the provided Acts." in res1["answer"]
+
+    # Answer not citing an amended section -> no note
+    raw_s8 = json.dumps(
+        {
+            "answerable": True,
+            "answer": "A Data Fiduciary must protect personal data [DPDP Act, Sec 8].",
+            "citations": [{"act": "DPDP Act", "section": "8", "quote": q8}],
+            "limitations": "",
+        }
+    )
+    c2 = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, mock_responses=[rewrite_json, raw_s8])
+    res2 = generate_answer("data fiduciary obligations", searcher=stub, client=c2)
+    assert res2["verification_status"] == "VERIFIED"
+    assert res2["related_provision_notes"] == []
+    assert "Related provision" not in res2["answer"]
+
+
+def test_nearest_span_under_half_second_on_longest_section():
+    import time
+    from src.validate.citations import _find_nearest_span
+
+    _, secs = _sections_map()
+    longest = max(secs, key=lambda s: len(s["text"]))
+    t0 = time.perf_counter()
+    span = _find_nearest_span("child means an individual who has not completed eighteen years", longest["text"])
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 0.5
+    assert len(span) > 0

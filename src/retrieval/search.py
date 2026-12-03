@@ -195,7 +195,43 @@ class LegalSearcher:
                 item["related_to"] = f"{r['act_name']} Sec {r['section_number']}"
                 related.append(item)
                 if len(related) >= max_related:
-                    return related
+                    break
+            if len(related) >= max_related:
+                break
+
+        # Deterministic Schedule <-> section expansion (works for direct, hybrid, and rewrite+RRF merged lists)
+        sched_links = getattr(self, "schedule_links", None)
+        if sched_links is None:
+            sched_links = build_schedule_links(list(self.sections_by_key.values()))
+
+        def _add_sched_rel(target_key: str) -> None:
+            if target_key in ranked_keys or target_key in seen_rel:
+                return
+            tsec = self.sections_by_key.get(target_key)
+            if not tsec:
+                return
+            seen_rel.add(target_key)
+            related.append(
+                self._format_result(
+                    sec=tsec,
+                    match_type="related",
+                    score=0.0,
+                    snippet=tsec["text"][:300],
+                    vector_similarity=None,
+                )
+            )
+
+        for r in ranked_results:
+            r_key = make_parent_key(r["act_name"], r["section_number"])
+            for target_key in sched_links.get(r_key, []):
+                _add_sched_rel(target_key)
+
+        for item in list(ranked_results) + list(related):
+            if item.get("status") == "schedule" or "schedule" in str(item.get("section_number", "")).lower():
+                s_key = make_parent_key(item["act_name"], item["section_number"])
+                for target_key in sched_links.get(s_key, []):
+                    _add_sched_rel(target_key)
+
         return related
 
     def _best_definition_result(

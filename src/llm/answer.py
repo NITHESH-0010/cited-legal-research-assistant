@@ -8,7 +8,7 @@ from typing import Any
 
 from src.llm.client import LLMClient, LLMError, get_default_client
 from src.llm.rewrite import rewrite_and_retrieve
-from src.retrieval.query_utils import parse_direct_mentions
+from src.retrieval.query_utils import build_amended_by_map, parse_direct_mentions
 from src.retrieval.units import make_parent_key
 from src.validate.citations import format_citation_id, validate_answer
 
@@ -406,6 +406,36 @@ def generate_answer(
     if status_lines:
         final_answer = "\n".join(status_lines) + "\n\n" + final_answer
 
+    # Deterministic amendment note (display only, not part of validated answer text)
+    related_provision_notes: list[str] = []
+    if answerable:
+        amended_by_map = getattr(searcher, "amended_by", None)
+        if amended_by_map is None:
+            amended_by_map = build_amended_by_map(list(searcher.sections_by_key.values()))
+        seen_amend_notes: set[str] = set()
+        for c in val_report["citation_results"]:
+            if not c.get("valid"):
+                continue
+            cited_key = make_parent_key(c["act"], c["section"])
+            for amend_key in amended_by_map.get(cited_key, []):
+                if amend_key in seen_amend_notes:
+                    continue
+                amend_sec = searcher.sections_by_key.get(amend_key)
+                if not amend_sec:
+                    continue
+                seen_amend_notes.add(amend_key)
+                sec_pat = re.escape(str(c["section"]))
+                m = re.search(rf"[^.;]*\bsection\s+{sec_pat}\b[^.;]*[.;]?", amend_sec["text"], re.IGNORECASE)
+                clause = m.group(0).strip() if m else amend_sec["text"][:180].strip()
+                amend_cid = format_citation_id(amend_sec["act_name"], amend_sec["section_number"])
+                note = (
+                    f'Related provision (from the provided text): "{clause}" {amend_cid}. '
+                    "Commencement is not stated in the provided Acts."
+                )
+                related_provision_notes.append(note)
+    if related_provision_notes:
+        final_answer = final_answer + "\n\n" + "\n".join(related_provision_notes)
+
     return {
         "query": query,
         "tier": ctx["low_confidence_tier"],
@@ -415,6 +445,7 @@ def generate_answer(
         "retries": retries,
         "answer": final_answer,
         "status_lines": status_lines,
+        "related_provision_notes": related_provision_notes,
         "citations": parsed.get("citations", []),
         "citation_results": val_report["citation_results"],
         "validation_failures": [],
