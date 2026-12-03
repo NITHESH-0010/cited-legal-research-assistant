@@ -54,6 +54,11 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **Model-cited coverage is incomplete on `Q1` and `B12` by design (`50%–75%`):** Even when all gold sections are retrieved (`ret_miss=0`), the LLM does not always cite every related provision; these will be surfaced in the Day 4 `"Related provisions"` UI panel.
 - **Flag definitions changed between Runs G, H, and J:** Run G flagged `AMENDED_BY_UNCITED` whenever DPDP Sec 44 was in context; Run H/I only flagged it when an amended section was cited without citing/mentioning Sec 44, added `REFUSAL_ON_ANSWERABLE`, and checked digits vs section text; Run J stripped deterministic status lines and `Related provision` notes, counted the note as a mention, and skipped `UNQUOTED_NUM` on `LLM_ERROR`.
 - **`LOW_QUOTE_OVERLAP` precision:** Simple `< 20%` token-overlap flags valid paraphrased sentences or short-heading quotes (e.g. `B5`, `Q5`, `Q6`, `B10`).
+- **`Q4` seed 0 false refusal (reproducible after Run J prompt tweak):** `Q4` was `3/3 VERIFIED` in Run I, but regressed to `2/3 VERIFIED, 1/3 REFUSAL` (`seed=0`) after the Run J prompt tweak.
+- **`B7` `2/3 REFUSAL` (`seed=1, 2`):** The refusal text contains a correct partial answer (`IT Act, Sec 43A` definition of `"sensitive personal data or information"`) with an unvalidated quote, rather than returning `answerable=true` with a caveat.
+- **`Q2` seed 2 penalty figures outside quote:** `"three years"` and `"five lakh rupees"` appear in the `IT Act, Sec 66` answer sentence (`UNQUOTED_NUM(lakh,rupees)`) without appearing in the cited quote.
+- **`Q5` R1 title-only quote for omission claim:** Quotes only `"Punishment for sending offensive messages through communication service"` (`IT Act, Sec 66A`) to support an omission claim.
+- **Run J vs Run I gold coverage (`81.2%` vs `87.5%`):** Run J `>=2/3` gold coverage (`26/32`) was lower than Run I (`28/32`) due to LLM non-determinism and `B7` refusals, not an improvement.
 
 ## 6. How to Run It
 ```powershell
@@ -110,11 +115,19 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **Status line (`src/llm/answer.py`):** Direct mentions with an `amended_by` entry (e.g. `43A`) append `"; an amending provision is listed below"`; `66A` remains unchanged.
 - **Checker fixes (`scripts/battery.py`):** Stripped deterministic status lines and `Related provision` notes before `UNQUOTED_NUM`/`LOW_QUOTE_OVERLAP`/sentence checks, counted the note as a mention for `AMENDED_BY_UNCITED`, and skipped `UNQUOTED_NUM` on `LLM_ERROR` (removing `22` artifact flags on Run I outputs: `29 -> 7`).
 - **Retry & 503 backoff (`src/llm/answer.py`, `src/llm/client.py`):** Retry user prompt instructs keeping all other sentences/citations unchanged; `503`/`UNAVAILABLE` uses the same longer backoff as `429` (not a validation retry).
-- **Prompt tweak (Rule 4 + Rule 11):** Verified on 10 questions x 3 seeds (`B3` improved `3/3 REFUSAL -> 3/3 VERIFIED`, zero regressions on `B2`, `B4`, `B11`, `B13`, `Q7`, `Q8`, `Q10`).
+- **Prompt tweak (Rule 4 + Rule 11):** Verified on 10 questions x 3 seeds (`B3` improved `3/3 REFUSAL -> 3/3 VERIFIED`; `B2`, `B4`, `B11`, `B13`, `Q7`, `Q8`, `Q10` had no regressions, while `Q4` regressed from `3/3 VERIFIED` to `2/3 VERIFIED, 1/3 REFUSAL` on seed `0`).
 - **Full Battery (`BATTERY_REPORT_2.md`, commit `49dae4d`, `75` runs = `25` x `3` seeds, no cache, `1` rerun after `LLM_ERROR`):**
   - `51 VERIFIED`, `24 REFUSAL`, `0 UNVERIFIED`, `0 LLM_ERROR`; `10` total flags (`LOW_QUOTE_OVERLAP`: `6`, `REFUSAL_ON_ANSWERABLE`: `3`, `UNQUOTED_NUM`: `1`).
   - **Model-cited gold coverage (`must_cite=32`):** Run 1=`26/32` (`81.2%`), Run 2=`27/32` (`84.4%`), Run 3=`26/32` (`81.2%`), `>=2/3` runs=`26/32` (`81.2%`).
 - **Tests:** Fast `pytest -v`: **`51 passed, 2 deselected in 0.85s`**; Full `pytest -m "slow or not slow" -v`: **`53 passed in 20.19s`**.
 
-## 13. Plan for Day 4
+## 13. Run K Measurement & Audit
+- **A1 Label Diff (Run I `372fc04` -> Run J `49dae4d`):**
+  - `VERIFIED -> REFUSAL`: `('Q4', 0)`, `('B7', 1)`, `('B7', 2)`.
+  - `REFUSAL -> VERIFIED`: `('B3', 0)`, `('B3', 1)`, `('B3', 2)`.
+  - `Other`: `('Q11', 2, 'LLM_ERROR', 'VERIFIED')`.
+- **A2 Prompt A/B (`Q4, B7, B3, B1, B12, Q1` x seeds `0..4`):** Blocked by Gemini API `429 RESOURCE_EXHAUSTED` (daily free-tier quota exceeded during live run).
+- **A3 Unquoted Numbers / Amount / Duration Words (`51 VERIFIED` answers):** `3` flagged sentences total (`Q2`: `1` — `['five', 'lakh', 'rupees', 'three', 'years']` on seed 2; `B10`: `1` — `['two']` on seed 1; `B12`: `1` — `['5']` on seed 0).
+
+## 14. Plan for Day 4
 - Build the Streamlit UI (`src/app/`) displaying the cited answer, `VERIFIED`/`REFUSAL`/`UNVERIFIED` status, side-by-side source section text, `"Related provisions"` panel, refusal handling, and "not legal advice" disclaimer.

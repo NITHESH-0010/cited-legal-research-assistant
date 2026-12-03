@@ -1,15 +1,15 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 3 hardening in progress (Run J), Day 4 not started
+- **Status:** Day 3 hardening (Run K measurement & docs), Day 4 not started
 - **Last code commit:** `49dae4d` (2026-12-03 15:52:59 +0530)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
-  - Day 3 (Run J): `amended_by` status wording, checker wrapper stripping (`29->7` on Run I), retry keeps claims, `503` backoff, Rule 4/11 tweak (`B3` `3/3 VERIFIED`), `75`-run battery -> `DAY3_REPORT.md`
+  - Day 3 (Run K): Run I->J label diff (`A1`), sentence-level number/duration audit (`A3`: `3/51`), report & limitations corrections (`A2` blocked by `429` daily quota) -> `DAY3_REPORT.md`
 - **Key numbers:**
   - Tests: `51 passed, 2 deselected in 0.85s` (fast `pytest -v`), `53 passed in 20.19s` (full)
-  - Run J Battery (`75` runs = `25` x `3` seeds, commit `49dae4d`, `1` rerun): `51 VERIFIED`, `24 REFUSAL`, `0 UNVERIFIED`; `10` flags (`LOW_QUOTE_OVERLAP`: `6`, `REFUSAL_ON_ANSWERABLE`: `3`, `UNQUOTED_NUM`: `1`)
+  - Run J Battery (`75` runs = `25` x `3` seeds, commit `49dae4d`, `1` rerun on `B3` seed `1`): `51 VERIFIED`, `24 REFUSAL`, `0 UNVERIFIED`; `10` flags (`LOW_QUOTE_OVERLAP`: `6`, `REFUSAL_ON_ANSWERABLE`: `3`, `UNQUOTED_NUM`: `1`)
   - Model-cited gold coverage (`must_cite=32`): R1=`81.2%`, R2=`84.4%`, R3=`81.2%`, `>=2/3` runs=`26/32` (`81.2%`)
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
   - Paraphrase eval (`n=12`): `hit@5 = 91.7%`, `recall@5 = 48.5%`, `recall@5+related = 58.9%`
@@ -18,13 +18,13 @@
   - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`) -> `VERIFIED`/`REFUSAL`/`UNVERIFIED`/`LLM_ERROR` + `warnings` + `attempts` + `status_lines` + `related_provision_notes`
   - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm [--show-answers] [--extra] [--timing] [--repeat N] [--no-cache]`
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
-- **Open issues:** `Q1`/`B12` model-cited coverage incomplete by design (surface in Day 4 `"Related provisions"` panel); `B7` (`2/3 REFUSAL`)
+- **Open issues:** `Q4` seed 0 false refusal; `B7` `2/3 REFUSAL`; number-outside-quote gap (`Q2`, `B10`, `B12`); `Q1`/`B12` partial gold coverage (surface in Day 4 `"Related provisions"` panel)
 - **Next action:** Day 4 Streamlit UI, refusal handling, and disclaimer
 
 ## Current status
-- Day: 3 complete and live-verified, Day 4 not started
-- Last updated: 2026-12-02 17:02 IST
-- Overall: Day 3 complete (Run E: 33/33 fast pytest, 35/35 full pytest, 11 distinct live smoke + 12/12 repeat benchmark VERIFIED)
+- Day: 3 hardening (Run K measurement & docs), Day 4 not started
+- Last updated: 2026-12-04 00:20 IST
+- Overall: Day 3 hardening complete (`51/51` fast `pytest`, `53/53` full `pytest`; Run J `75`-run battery `51 VERIFIED, 24 REFUSAL, 0 UNVERIFIED`; Run K audit complete, `A2` blocked by `429` daily quota)
 - Next action: Day 4 Streamlit UI, refusal handling, and disclaimer
 
 ## Day tracker
@@ -80,6 +80,7 @@
 | 2026-12-03 14:21 IST | Day 3 Run H completion: ran B2 prompt ablation (A-D), fixed Rule 10, added nearest-span fuzzy retry hint in validator, added deterministic injection guard (0 LLM calls), added B2 grounded-only criterion & commit header to battery.py, re-ran full 25-question battery into BATTERY_REPORT_2.md (36 VERIFIED, 17 REFUSAL, 0 UNVERIFIED, 8 flags, 14/14 3/3 seed agreement), 2 new tests (46/46 passed) | src/validate/citations.py, src/llm/answer.py, scripts/battery.py, tests/test_llm_and_validator.py, BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-03 15:09 IST | Day 3 Run I: moved Schedule expansion to _related_sections (live-path fix), added deterministic Related provision note, sped up _find_nearest_span (133ms->4.5ms), committed code (bfc2ca3), ran 75-run battery into BATTERY_REPORT_2.md (overall gold >=2/3=87.5%, 28/32), 3 new tests (49/49 passed) | src/retrieval/search.py, src/llm/answer.py, src/validate/citations.py, scripts/battery.py, tests/test_llm_and_validator.py, BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-03 16:15 IST | Day 3 Run J: added amended_by status wording, stripped display wrappers in battery.py (29->7 flags on Run I), retry keeps other claims, 503 backoff, Rule 4+11 prompt tweak (B3 3/3 VERIFIED, 0 regressions), committed code (49dae4d), ran 75-run battery into BATTERY_REPORT_2.md (51 VERIFIED, 24 REFUSAL, 10 flags, gold >=2/3=81.2%), 4 new tests (53/53 passed) | src/llm/answer.py, src/llm/client.py, scripts/battery.py, tests/*, BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
+| 2026-12-04 00:20 IST | Day 3 Run K: diffed Run I vs Run J labels (A1), ran A3 unquoted number/duration audit (3/51 sentences: Q2, B10, B12), recorded A2 429 quota block, corrected BATTERY_REPORT_2.md 1b header & rerun note, updated DAY3_REPORT.md Known limitations & PROGRESS.md status/open issues | BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
@@ -110,7 +111,10 @@
 
 ## Open issues / blockers
 - **IT Act Sec 43A vs DPDP Sec 44(2)(a):** IT Act PDF shows Sec 43A as in-force, while DPDP Sec 44(2)(a) states "section 43A shall be omitted" (commencement notification status is not in the corpus).
-- **Out-of-scope tax query (`oos_tax`) scored `best_vec_sim=0.6664`:** Above `LOW_CONFIDENCE_THRESHOLD = 0.55` due to Indian statutory phrasing overlap; Day 3 LLM refusal prompt must still refuse when retrieved sections do not answer the question.
+- **`Q4` seed 0 false refusal:** Regressed from `3/3 VERIFIED` (Run I) to `2/3 VERIFIED, 1/3 REFUSAL` (`seed=0`) after the Run J prompt tweak.
+- **`B7` `2/3 REFUSAL`:** Refusal text (`seed=1, 2`) contains a correct partial answer (`IT Act, Sec 43A`) with an unvalidated quote instead of returning `answerable=true` with a caveat.
+- **Number-outside-quote gap (`Q2`, `B10`, `B12`):** `3/51` `VERIFIED` sentences contain numbers/number-words/duration words (`three years`, `five lakh rupees`, `two`, `5`) outside any cited quote.
+- **Model-cited coverage incomplete on `Q1` and `B12` by design (`50%–75%`):** To be surfaced in the Day 4 `"Related provisions"` UI panel.
 
 ## Metrics
 (filled in on Day 5: retrieval hit@k, citation validity %, refusal accuracy %)
