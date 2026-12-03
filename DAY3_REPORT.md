@@ -85,5 +85,11 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **Regression & revert:** `B2` regressed from `3/3 REFUSAL` (Run G) to `3/3 VERIFIED` (Run H); reverting prompt Rule 9 restored `2/3 REFUSAL` (`seed=0,2`), with `seed=1` still `VERIFIED`.
 - **Tests:** Fast `pytest -v`: **`42 passed, 2 deselected in 1.30s`**; Full `pytest -m "slow or not slow" -v`: **`44 passed in 40.28s`**.
 
-## 10. Plan for Day 4
+## 10. Run H Completion (Ablation, Retry Hint, Injection Guard & Final Battery)
+- **B2 Prompt Ablation (`3` seeds, no cache):** Variant A (current): `2/3 REFUSAL`; Variant B (reverted Rule 9): `0/3 REFUSAL` (`3/3 VERIFIED`); Variant C (without Rule 3): `3/3 REFUSAL`; Variant D (without Rules 3 & 9): `3/3 REFUSAL`.
+- **Fixes:** Kept current Rule 9, fixed Rule 10 (removed `"omitted status"`), added deterministic nearest-span fuzzy retry hint (`_find_nearest_span`), added deterministic injection guard (`detect_prompt_injection`, `0` LLM calls), and added `B2` dual `grounded-only` criterion.
+- **Final Battery (`BATTERY_REPORT_2.md`, `53` runs across `25` questions):** `36 VERIFIED`, `17 REFUSAL`, `0 UNVERIFIED`; `8` total flags (`REFUSAL_ON_ANSWERABLE`: `3` on `B3`, `AMENDED_BY_UNCITED`: `3` on `B7`/`B12`, `LOW_QUOTE_OVERLAP`: `2` on `Q11`/`B10`; `0` on `B1`/`B2`/`B5`/`B6`/`B8`/`B9`/`B11`/`B13`/`B14`); `14/14` `3/3` seed label agreement.
+- **Tests:** Fast `pytest -v`: **`44 passed, 2 deselected in 4.97s`**; Full `pytest -m "slow or not slow" -v`: **`46 passed in 110.42s`**.
+
+## 11. Plan for Day 4
 - Build the Streamlit UI (`src/app/`) displaying the cited answer, `VERIFIED`/`REFUSAL`/`UNVERIFIED` status, side-by-side source section text, refusal handling, and "not legal advice" disclaimer.

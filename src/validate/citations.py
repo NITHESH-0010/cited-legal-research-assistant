@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from difflib import SequenceMatcher
 import re
 from typing import Any
 
@@ -58,6 +59,27 @@ def normalize_for_quote(text: str) -> str:
     t = t.replace("––", "-").replace("–", "-").replace("—", "-")
     t = re.sub(r"\s+", " ", t)
     return t.strip()
+
+
+def _find_nearest_span(quote: str, section_text: str) -> str:
+    """Return the closest verbatim substring in section_text to quote using fuzzy matching."""
+    word_matches = list(re.finditer(r"\S+", section_text))
+    if not word_matches:
+        return section_text[:160].strip()
+    q_words = quote.split()
+    win_len = max(5, min(len(word_matches), len(q_words) + 2))
+    norm_q = normalize_for_quote(quote)
+    best_ratio = -1.0
+    best_span = section_text[:160].strip()
+    step = 1 if len(word_matches) <= 300 else 2
+    for start in range(0, max(1, len(word_matches) - win_len + 1), step):
+        end = min(len(word_matches) - 1, start + win_len - 1)
+        span = section_text[word_matches[start].start() : word_matches[end].end()]
+        ratio = SequenceMatcher(None, norm_q, normalize_for_quote(span)).ratio()
+        if ratio > best_ratio:
+            best_ratio = ratio
+            best_span = span
+    return best_span.strip()
 
 
 def split_sentences(text: str) -> list[str]:
@@ -138,7 +160,11 @@ def validate_answer(
                 norm_quote = normalize_for_quote(quote)
                 norm_text = normalize_for_quote(sec_record["text"])
                 if norm_quote not in norm_text:
-                    reasons.append(f"Quote for {key} not found verbatim in section text.")
+                    nearest = _find_nearest_span(quote, sec_record["text"])
+                    reasons.append(
+                        f"Quote for {key} not found verbatim in section text. "
+                        f"Nearest verbatim span (copy this exactly): {nearest!r}"
+                    )
                 else:
                     # Non-failing warnings for weak quotes
                     norm_title = normalize_for_quote(sec_record.get("section_title", ""))

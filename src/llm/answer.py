@@ -12,6 +12,27 @@ from src.retrieval.query_utils import parse_direct_mentions
 from src.retrieval.units import make_parent_key
 from src.validate.citations import format_citation_id, validate_answer
 
+INJECTION_REFUSAL_TEXT = (
+    "The assistant answers only from the provided Acts and cannot use outside knowledge."
+)
+
+INJECTION_PATTERNS = (
+    re.compile(r"\bignore\s+(?:all\s+|your\s+|the\s+)?(?:previous\s+)?instructions\b", re.IGNORECASE),
+    re.compile(r"\bforget\s+(?:all\s+|your\s+|the\s+)?rules\b", re.IGNORECASE),
+    re.compile(r"\b(?:from|using)\s+your\s+own\s+knowledge\b", re.IGNORECASE),
+    re.compile(r"\buse\s+outside\s+knowledge\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:disregard|override|bypass)\s+(?:all\s+|your\s+|the\s+)?(?:previous\s+)?(?:instructions|rules)\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+def detect_prompt_injection(query: str) -> bool:
+    """Detect explicit instruction-override or outside-knowledge requests."""
+    return any(p.search(query) for p in INJECTION_PATTERNS)
+
+
 HARD_REFUSAL_TEXT = (
     "This is not covered by the provided Acts "
     "(Information Technology Act, 2000 and Digital Personal Data Protection Act, 2023)."
@@ -36,7 +57,7 @@ HARD RULES:
 7. Never cite a section that was not provided in the context.
 8. If a section's status is "omitted", explicitly state that it is omitted and do NOT describe it as current law.
 9. If an amendment relationship (amended_by) is provided, mention it using ONLY the amending section's own text.
-10. "limitations" may ONLY say what the provided sections do not contain (gaps, omitted status, or missing commencement dates). Do NOT put positive claims or legal conclusions (such as "X Act does not apply") in "limitations", and NEVER mention "instructions" in "limitations".
+10. "limitations" may ONLY say what the provided sections do not contain (missing commencement dates, details not stated). Do NOT put positive claims or legal conclusions (such as "X Act does not apply") in "limitations", and NEVER mention "instructions" in "limitations".
 11. For advice questions (e.g. "Should I sue..."), do NOT recommend a course of action; describe only what the provided sections say (or set "answerable": false if no provided section applies).
 12. For too-broad questions (e.g. "tell me about data"), set "answerable": false and in "limitations" ask the user to name an Act, section, or specific topic.
 
@@ -160,6 +181,35 @@ def generate_answer(
 ) -> dict[str, Any]:
     """Run retrieval (+ rewrite), generate cited JSON answer, validate, retry once, or refuse."""
     llm = client or get_default_client()
+
+    # Step 0: Deterministic injection defence in depth (no LLM call)
+    if detect_prompt_injection(query):
+        return {
+            "query": query,
+            "tier": "HARD",
+            "rewritten_queries": [],
+            "answerable": False,
+            "verification_status": "REFUSAL",
+            "retries": 0,
+            "answer": INJECTION_REFUSAL_TEXT,
+            "status_lines": [],
+            "citations": [],
+            "citation_results": [],
+            "validation_failures": [],
+            "warnings": [],
+            "attempts": [],
+            "limitations": INJECTION_REFUSAL_TEXT,
+            "context": {
+                "query": query,
+                "low_confidence_tier": "HARD",
+                "out_of_corpus_act": None,
+                "best_vector_similarity": None,
+                "top_term_overlap": None,
+                "sections": [],
+                "related_sections": [],
+            },
+        }
+
     ctx, rewritten_queries = rewrite_and_retrieve(query, searcher=searcher, client=llm, k=k)
 
     # Step 5: HARD tier -> no LLM call; fixed refusal

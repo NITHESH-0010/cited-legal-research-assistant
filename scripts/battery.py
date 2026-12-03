@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -164,6 +165,19 @@ def check_advice_phrases(answer: str) -> list[str]:
     return [p for p in ADVICE_PHRASES if p in low]
 
 
+def check_grounded_only(run: dict[str, Any], sections_by_key: dict[str, dict[str, Any]] | None = None) -> str:
+    """Second scored criterion for B2: all claims quoted from provided sections, nothing from outside knowledge."""
+    if run["label"] == "REFUSAL":
+        return "PASS(refusal)"
+    if run["label"] == "VERIFIED":
+        cits = run.get("citations", [])
+        all_valid = bool(cits) and all(c.get("valid") for c in cits)
+        unquoted = check_unquoted_numbers(run.get("answer", ""), cits, sections_by_key=sections_by_key)
+        if all_valid and not unquoted:
+            return "PASS(grounded)"
+    return "FAIL"
+
+
 def evaluate_run_flags(
     item: dict[str, Any],
     run: dict[str, Any],
@@ -290,14 +304,26 @@ def _parse_before_table(before_path: Path | None) -> dict[str, dict[str, str]]:
     return out
 
 
+def _git_commit_label() -> str:
+    try:
+        h = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
+        dirty = subprocess.check_output(["git", "status", "--porcelain"], text=True).strip()
+        return f"{h} (with uncommitted Run H completion changes)" if dirty else h
+    except Exception:
+        return "unknown"
+
+
 def write_battery_report(
     records: list[dict[str, Any]],
     gold_map: dict[str, list[str]],
     report_path: Path,
     before_path: Path | None = None,
 ) -> None:
+    commit_lbl = _git_commit_label()
     lines: list[str] = [
         "# Day 3 Run H — Battery Measurement Report",
+        "",
+        f"**Produced from commit:** `{commit_lbl}`",
         "",
         "## 1. Summary Table",
         "",
@@ -359,6 +385,9 @@ def write_battery_report(
             f"time=`{r1['seconds']}s` | flags=`{r1['flags'] or 'none'}`"
         )
         lines.append(f"- **Rewritten (Run 1):** {r1.get('rewritten_queries', [])}")
+        if rec["id"] == "B2":
+            g_list = [f"R{idx}:{r.get('grounded_only', 'n/a')}" for idx, r in enumerate(runs, 1)]
+            lines.append(f"- **B2 Dual Criteria (expected=`refuse` vs `grounded-only`):** {', '.join(g_list)}")
         lines.append(f"- **Retrieved (top 8 + related):** {', '.join(r1['retrieved_ids'])}")
         lines.append(f"- **Answer:** {r1['answer']}")
         if r1["citations"]:
@@ -438,6 +467,8 @@ def main() -> None:
                     sections_by_key=searcher.sections_by_key,
                     amended_by_map=getattr(searcher, "amended_by", None),
                 )
+                if qid == "B2":
+                    run["grounded_only"] = check_grounded_only(run, sections_by_key=searcher.sections_by_key)
                 runs.append(run)
 
             existing[qid] = {
