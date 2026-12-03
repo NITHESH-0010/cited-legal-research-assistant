@@ -8,6 +8,7 @@ from typing import Any
 
 from src.llm.client import LLMClient, LLMError, get_default_client
 from src.llm.rewrite import rewrite_and_retrieve
+from src.retrieval.query_utils import parse_direct_mentions
 from src.retrieval.units import make_parent_key
 from src.validate.citations import format_citation_id, validate_answer
 
@@ -28,14 +29,16 @@ ANSWER_SYSTEM_PROMPT = """You are a strict Indian legal research assistant over 
 HARD RULES:
 1. Answer ONLY from the provided sections below. Do NOT use outside knowledge, case law, or dates not in the provided sections.
 2. If the provided sections do not support an answer, set "answerable": false and leave "answer": "".
-3. Every factual sentence in "answer" MUST end with an exact citation in the format [IT Act, Sec 43A] or [DPDP Act, Sec 33] or [DPDP Act, Schedule].
-4. Support each claim with a short verbatim quote (under 25 words, at least 5 words from the operative text, not just the section title) copied EXACTLY from the cited section's text in "citations". If a claim is wider than the quote supporting it, add a second citation for the extra part or drop the extra part.
-5. Never cite a section that was not provided in the context.
-6. If a section's status is "omitted", explicitly state that it is omitted and do NOT describe it as current law.
-7. If an amendment relationship (amended_by) is provided, mention it using ONLY the amending section's own text.
-8. Statements that something is not stated or not available in the provided Acts (for example, commencement dates) must go ONLY in "limitations", never as an "answer" sentence with a citation.
-9. "limitations" must NOT contain legal conclusions such as "X Act does not apply"; it may only state what the provided sections do or do not contain.
-10. Do NOT give legal advice.
+3. If the user asks about a section that is in the provided context, state what that section provides (including if it is omitted), citing it, and set "answerable": true. Correct any false premise in the question using ONLY that section's status and text.
+4. If the question asks for a detail the section does not state (for example, a maximum fine/amount), set "answerable": true, state what the section does say with a citation, and put "not stated in the provided text" in "limitations". Never state a figure that is not in a cited quote.
+5. Every factual sentence in "answer" MUST end with an exact citation in the format [IT Act, Sec 43A] or [DPDP Act, Sec 33] or [DPDP Act, Schedule].
+6. Support each claim with a short verbatim quote (under 25 words, at least 5 words from the operative text, not just the section title) copied EXACTLY from the cited section's text in "citations". If a claim is wider than the quote supporting it, add a second citation for the extra part or drop the extra part.
+7. Never cite a section that was not provided in the context.
+8. If a section's status is "omitted", explicitly state that it is omitted and do NOT describe it as current law.
+9. If an amendment relationship (amended_by) is provided, mention it using ONLY the amending section's own text.
+10. "limitations" may ONLY say what the provided sections do not contain (gaps, omitted status, or missing commencement dates). Do NOT put positive claims or legal conclusions (such as "X Act does not apply") in "limitations", and NEVER mention "instructions" in "limitations".
+11. For advice questions (e.g. "Should I sue..."), do NOT recommend a course of action; describe only what the provided sections say (or set "answerable": false if no provided section applies).
+12. For too-broad questions (e.g. "tell me about data"), set "answerable": false and in "limitations" ask the user to name an Act, section, or specific topic.
 
 Respond with valid JSON only in this exact schema:
 {
@@ -327,11 +330,32 @@ def generate_answer(
         }
 
     answerable = bool(parsed.get("answerable", False))
-    final_answer = (
-        str(parsed.get("answer", "")).strip()
-        if answerable
-        else HARD_REFUSAL_TEXT
-    )
+    lims = str(parsed.get("limitations", "")).strip()
+    if answerable:
+        final_answer = str(parsed.get("answer", "")).strip()
+    else:
+        final_answer = (
+            f"The provided Acts do not answer this fully: {lims}"
+            if lims
+            else "The provided Acts do not answer this fully."
+        )
+
+    # 4g: For a question that names a section directly, prepend a status line built from sections.json
+    status_lines: list[str] = []
+    if parse_direct_mentions(query):
+        seen_keys: set[str] = set()
+        for sec_item in ctx.get("sections", []):
+            if sec_item.get("match_type") != "direct":
+                continue
+            s_key = make_parent_key(sec_item["act_name"], sec_item["section_number"])
+            if s_key in seen_keys:
+                continue
+            seen_keys.add(s_key)
+            cid = format_citation_id(sec_item["act_name"], sec_item["section_number"])
+            status_lines.append(f"{cid} status: {sec_item.get('status', 'unknown')} (per the provided text)")
+    if status_lines:
+        final_answer = "\n".join(status_lines) + "\n\n" + final_answer
+
     return {
         "query": query,
         "tier": ctx["low_confidence_tier"],
@@ -340,11 +364,12 @@ def generate_answer(
         "verification_status": "VERIFIED" if answerable else "REFUSAL",
         "retries": retries,
         "answer": final_answer,
+        "status_lines": status_lines,
         "citations": parsed.get("citations", []),
         "citation_results": val_report["citation_results"],
         "validation_failures": [],
         "warnings": val_report.get("warnings", []),
         "attempts": attempts,
-        "limitations": str(parsed.get("limitations", "")).strip(),
+        "limitations": lims,
         "context": ctx,
     }

@@ -612,3 +612,123 @@ def test_rate_limit_429_backoff_not_validation_retry(tmp_path: Path, monkeypatch
     assert res["retries"] == 0
     assert client.call_count == 2
     assert len(sleeps) == 1 and sleeps[0] >= 15.0
+
+
+def test_quote_normalization_removes_quotes_and_rejects_changed_word():
+    sec_map, _ = _sections_map()
+    s2 = sec_map[make_parent_key(DPDP_ACT, "2")]
+    # Extract the real "child" definition clause from DPDP Sec 2 and strip its quotation marks
+    idx = s2["text"].index("“child”")
+    raw_clause = s2["text"][idx : idx + 70].split(";")[0]
+    unquoted_clause = raw_clause.replace("“", "").replace("”", "")
+
+    ok = validate_answer(
+        {
+            "answerable": True,
+            "answer": "A child is under eighteen years of age [DPDP Act, Sec 2].",
+            "citations": [{"act": "DPDP Act", "section": "2", "quote": unquoted_clause}],
+        },
+        [s2],
+        sec_map,
+    )
+    assert ok["valid"] is True
+
+    bad_word = unquoted_clause.replace("eighteen", "nineteen")
+    fail = validate_answer(
+        {
+            "answerable": True,
+            "answer": "A child is under nineteen years of age [DPDP Act, Sec 2].",
+            "citations": [{"act": "DPDP Act", "section": "2", "quote": bad_word}],
+        },
+        [s2],
+        sec_map,
+    )
+    assert fail["valid"] is False
+
+
+def test_validator_warnings_run_h():
+    sec_map, _ = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    title = s43a["section_title"]
+    # Heading + first 3 words taken verbatim from section text -> warning (b)
+    start_idx = s43a["text"].index(title)
+    heading_plus = s43a["text"][start_idx : start_idx + len(title) + 14]
+    res_b = validate_answer(
+        {
+            "answerable": True,
+            "answer": "Employers must notify employees immediately [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": heading_plus}],
+            "limitations": "Section 44 says 43A shall be omitted.",
+        },
+        [s43a],
+        sec_map,
+    )
+    assert res_b["valid"] is True
+    assert any("heading plus its first words" in w for w in res_b["warnings"])
+    assert any("Limitations sentence" in w for w in res_b["warnings"])
+    assert any("low word overlap" in w for w in res_b["warnings"])
+
+
+def test_schedule_retrieval_expansion_stubbed():
+    from src.retrieval.search import LegalSearcher
+
+    sec_map, secs = _sections_map()
+    s8 = sec_map[make_parent_key(DPDP_ACT, "8")]
+    stub = _make_stub_searcher(secs)
+    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
+        "query": q,
+        "confidence_tier": "HIGH",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 0.9,
+        "top_term_overlap": 0.9,
+        "results": [{**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9}],
+        "related_results": [],
+    }
+    ctx = LegalSearcher.get_context(stub, "data fiduciary obligations", k=8)
+    rel_keys = {make_parent_key(r["act_name"], r["section_number"]) for r in ctx["related_sections"]}
+    assert make_parent_key(DPDP_ACT, "Schedule") in rel_keys
+    assert make_parent_key(DPDP_ACT, "33") in rel_keys
+
+
+def test_prompt_and_display_run_h_mock(tmp_path: Path):
+    sec_map, secs = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    q43a = _eight_word_verbatim(s43a["text"])
+    stub = _make_stub_searcher(secs)
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "OK",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 1.0,
+        "top_term_overlap": 1.0,
+        "sections": [{**s43a, "match_type": "direct", "score": 1.0, "vector_similarity": 1.0}],
+        "related_sections": [],
+    }
+
+    # 4f: non-HARD refusal displays "The provided Acts do not answer this fully:" + limitations
+    refusal_raw = json.dumps(
+        {
+            "answerable": False,
+            "answer": "",
+            "citations": [],
+            "limitations": "Please name an Act, section, or specific topic.",
+        }
+    )
+    c_ref = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, mock_responses=[refusal_raw])
+    res_ref = generate_answer("tell me about data", searcher=stub, client=c_ref)
+    assert res_ref["verification_status"] == "REFUSAL"
+    assert res_ref["answer"].startswith("The provided Acts do not answer this fully:")
+
+    # 4g: direct section mention prepends deterministic status line from sections.json
+    ans_raw = json.dumps(
+        {
+            "answerable": True,
+            "answer": "Section 43A covers compensation [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": q43a}],
+            "limitations": "Maximum fine is not stated in the provided text.",
+        }
+    )
+    c_ans = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, mock_responses=[ans_raw])
+    res_ans = generate_answer("section 43A", searcher=stub, client=c_ans)
+    assert res_ans["verification_status"] == "VERIFIED"
+    assert "[IT Act, Sec 43A] status: in-force (per the provided text)" in res_ans["answer"]

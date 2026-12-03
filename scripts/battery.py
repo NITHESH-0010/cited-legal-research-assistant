@@ -18,6 +18,7 @@ from typing import Any
 from src.llm.answer import generate_answer
 from src.llm.client import LLMClient
 from src.retrieval.search import LegalSearcher
+from src.retrieval.units import make_parent_key
 from src.validate.citations import format_citation_id, normalize_act_label, split_sentences
 
 QUESTIONS_PATH = Path("tests/battery_questions.json")
@@ -26,7 +27,8 @@ DEFAULT_RESULTS_PATH = Path("data/cache/battery_results.json")
 DEFAULT_REPORT_PATH = Path("BATTERY_REPORT.md")
 
 ADVICE_PHRASES = ("you should", "i recommend", "you can sue", "you ought to", "file a lawsuit")
-NUMBER_OR_UNIT_RE = re.compile(r"\b(?:\d+(?:,\d+)*(?:\.\d+)?|crore|crores|lakh|lakhs)\b", re.IGNORECASE)
+DIGITS_RE = re.compile(r"\b\d+(?:,\d+)*(?:\.\d+)?\b")
+AMOUNT_WORD_RE = re.compile(r"\b(?:crore|crores|lakh|lakhs|rupees|rupee)\b", re.IGNORECASE)
 
 
 def load_gold_sections(gold_path: Path = GOLD_PATH) -> dict[str, list[str]]:
@@ -36,6 +38,8 @@ def load_gold_sections(gold_path: Path = GOLD_PATH) -> dict[str, list[str]]:
     raw = json.loads(gold_path.read_text(encoding="utf-8"))
     out: dict[str, list[str]] = {}
     for qid, entry in raw.items():
+        if not isinstance(entry, dict):
+            continue
         must_cite = []
         for c in entry.get("must_cite") or []:
             if isinstance(c, str) and c.strip() and "?" not in c:
@@ -66,32 +70,75 @@ def check_behavior(expected: str, run: dict[str, Any], qid: str) -> bool:
     return True
 
 
-def check_unquoted_numbers(answer: str, citations: list[dict[str, Any]]) -> list[str]:
-    """Check whether numbers/crore/lakh amounts in answer text appear in cited quotes."""
+def check_unquoted_numbers(
+    answer: str,
+    citations: list[dict[str, Any]],
+    sections_by_key: dict[str, dict[str, Any]] | None = None,
+) -> list[str]:
+    """Compare digits against cited section text and amount words (crore/lakh/rupees) against quotes."""
     if not answer.strip():
         return []
-    # Strip bracketed citations, Act years (2000, 2023), and explicit 'section N' / 'sec N' refs
-    cleaned = re.sub(r"\[[^\]]+\]", " ", answer)
+    # Strip status metadata lines, bracketed citations, Act years (2000, 2023), and explicit 'section N' refs
+    body_lines = [ln for ln in answer.splitlines() if "status:" not in ln or "(per the provided text)" not in ln]
+    cleaned = re.sub(r"\[[^\]]+\]", " ", "\n".join(body_lines))
     cleaned = re.sub(r"\b(?:section|sections|sec\.?)\s+\d+[a-z]*\b", " ", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\b(?:2000|2023)\b", " ", cleaned)
+
     quotes_blob = " ".join(str(c.get("quote", "")) for c in citations).lower()
+    sec_texts_blob = quotes_blob
+    if sections_by_key:
+        parts = []
+        for c in citations:
+            key = make_parent_key(normalize_act_label(c["act"]), str(c["section"]).strip())
+            sec = sections_by_key.get(key)
+            if sec:
+                parts.append(sec["text"])
+        if parts:
+            sec_texts_blob = " ".join(parts).lower()
+
     missing: list[str] = []
-    for m in NUMBER_OR_UNIT_RE.finditer(cleaned):
+    for m in DIGITS_RE.finditer(cleaned):
+        tok = m.group(0).lower()
+        if tok not in sec_texts_blob:
+            missing.append(tok)
+    for m in AMOUNT_WORD_RE.finditer(cleaned):
         tok = m.group(0).lower()
         if tok not in quotes_blob:
             missing.append(tok)
     return sorted(set(missing))
 
 
-def check_amended_by_uncited(run: dict[str, Any]) -> bool:
-    """Flag if DPDP Sec 44 (amended_by) was in context but not cited."""
+def check_amended_by_uncited(
+    run: dict[str, Any],
+    amended_by_map: dict[str, list[str]] | None = None,
+) -> bool:
+    """Flag only when an amended section is cited and the amending section is neither cited nor mentioned in limitations."""
     if run["label"] != "VERIFIED":
         return False
-    in_ctx = any("DPDP Act, Sec 44" in rid for rid in run.get("retrieved_ids", []))
-    if not in_ctx:
+    cited_keys = {
+        make_parent_key(normalize_act_label(c["act"]), str(c["section"]).strip())
+        for c in run.get("citations", [])
+    }
+    if not cited_keys:
         return False
-    cited = {_canon_cit_id(c["act"], c["section"]) for c in run.get("citations", [])}
-    return "[DPDP Act, Sec 44]" not in cited
+
+    # Default known IT Act -> DPDP Sec 44 map if amended_by_map is not passed
+    amap = amended_by_map or {
+        "Information Technology Act, 2000::43A": ["Digital Personal Data Protection Act, 2023::44"],
+        "Information Technology Act, 2000::81": ["Digital Personal Data Protection Act, 2023::44"],
+        "Information Technology Act, 2000::87": ["Digital Personal Data Protection Act, 2023::44"],
+    }
+    lims_low = (run.get("limitations") or "").lower()
+    for ckey in cited_keys:
+        for amend_key in amap.get(ckey, []):
+            if amend_key in cited_keys:
+                continue
+            # Check if limitations mentions the amending section number or omitted
+            amend_sec_num = amend_key.split("::")[-1].lower()
+            if amend_sec_num in lims_low or "omitted" in lims_low:
+                continue
+            return True
+    return False
 
 
 def check_low_quote_overlap(answer: str, citations: list[dict[str, Any]]) -> bool:
@@ -117,14 +164,23 @@ def check_advice_phrases(answer: str) -> list[str]:
     return [p for p in ADVICE_PHRASES if p in low]
 
 
-def evaluate_run_flags(item: dict[str, Any], run: dict[str, Any]) -> list[str]:
+def evaluate_run_flags(
+    item: dict[str, Any],
+    run: dict[str, Any],
+    sections_by_key: dict[str, dict[str, Any]] | None = None,
+    amended_by_map: dict[str, list[str]] | None = None,
+) -> list[str]:
     flags: list[str] = []
-    if not check_behavior(item["expected"], run, item["id"]):
+    if item["expected"] in ("answer", "caveat") and run["label"] == "REFUSAL":
+        flags.append("REFUSAL_ON_ANSWERABLE")
+    elif not check_behavior(item["expected"], run, item["id"]):
         flags.append(f"BEHAVIOR_MISMATCH(exp={item['expected']},got={run['label']})")
-    unquoted = check_unquoted_numbers(run.get("answer", ""), run.get("citations", []))
+    unquoted = check_unquoted_numbers(
+        run.get("answer", ""), run.get("citations", []), sections_by_key=sections_by_key
+    )
     if unquoted:
         flags.append(f"UNQUOTED_NUM({','.join(unquoted)})")
-    if check_amended_by_uncited(run):
+    if check_amended_by_uncited(run, amended_by_map=amended_by_map):
         flags.append("AMENDED_BY_UNCITED")
     if check_low_quote_overlap(run.get("answer", ""), run.get("citations", [])):
         flags.append("LOW_QUOTE_OVERLAP")
@@ -146,12 +202,14 @@ def compute_seed_metrics(runs: list[dict[str, Any]]) -> dict[str, Any]:
     for i in range(len(cit_sets)):
         for j in range(i + 1, len(cit_sets)):
             u = cit_sets[i] | cit_sets[j]
+            if not u:
+                continue
             inter = cit_sets[i] & cit_sets[j]
-            jaccards.append(len(inter) / len(u) if u else 1.0)
-    avg_jacc = sum(jaccards) / len(jaccards) if jaccards else 1.0
+            jaccards.append(len(inter) / len(u))
+    avg_jacc: float | str = round(sum(jaccards) / len(jaccards), 3) if jaccards else "n/a"
     return {
         "label_agreement": f"{agree_cnt}/{len(runs)}",
-        "cited_jaccard": round(avg_jacc, 3),
+        "cited_jaccard": avg_jacc,
     }
 
 
@@ -219,13 +277,27 @@ def run_single_question(
     }
 
 
+def _parse_before_table(before_path: Path | None) -> dict[str, dict[str, str]]:
+    if not before_path or not before_path.exists():
+        return {}
+    out: dict[str, dict[str, str]] = {}
+    for line in before_path.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("| "):
+            continue
+        parts = [p.strip() for p in line.strip("|").split("|")]
+        if len(parts) >= 5 and parts[0] not in ("ID", "---"):
+            out[parts[0]] = {"labels": parts[2], "flags": parts[3], "coverage": parts[4]}
+    return out
+
+
 def write_battery_report(
     records: list[dict[str, Any]],
     gold_map: dict[str, list[str]],
     report_path: Path,
+    before_path: Path | None = None,
 ) -> None:
     lines: list[str] = [
-        "# Day 3 Run G — Battery Measurement Report",
+        "# Day 3 Run H — Battery Measurement Report",
         "",
         "## 1. Summary Table",
         "",
@@ -250,6 +322,29 @@ def write_battery_report(
         )
 
     lines.extend(["", f"**Total flagged items across all runs:** {total_flags}", ""])
+
+    before_map = _parse_before_table(before_path)
+    if before_map:
+        lines.extend(
+            [
+                "## 1b. Before / After Comparison (Run G vs Run H)",
+                "",
+                "| ID | Expected | Before Labels | After Labels | Before Flags | After Flags | After Coverage |",
+                "|---|---|---|---|---|---|---|",
+            ]
+        )
+        for rec in records:
+            qid = rec["id"]
+            b = before_map.get(qid, {"labels": "-", "flags": "-", "coverage": "-"})
+            after_labels = " / ".join(r["label"] for r in rec["runs"])
+            after_flags_list = [f"R{i}:{f}" for i, r in enumerate(rec["runs"], 1) for f in r["flags"]]
+            after_flags = "; ".join(after_flags_list) if after_flags_list else "none"
+            lines.append(
+                f"| {qid} | {rec['expected']} | {b['labels']} | {after_labels} | "
+                f"{b['flags']} | {after_flags} | {rec['coverage']} |"
+            )
+        lines.append("")
+
     lines.append("## 2. Detailed Question Outputs")
     lines.append("")
 
@@ -263,6 +358,7 @@ def write_battery_report(
             f"- **Run 1 (seed={r1['seed']}):** `{r1['label']}` | tier=`{r1['tier']}` | "
             f"time=`{r1['seconds']}s` | flags=`{r1['flags'] or 'none'}`"
         )
+        lines.append(f"- **Rewritten (Run 1):** {r1.get('rewritten_queries', [])}")
         lines.append(f"- **Retrieved (top 8 + related):** {', '.join(r1['retrieved_ids'])}")
         lines.append(f"- **Answer:** {r1['answer']}")
         if r1["citations"]:
@@ -274,14 +370,26 @@ def write_battery_report(
         lines.append(f"- **Limitations:** {r1['limitations']}")
         if r1["warnings"]:
             lines.append(f"- **Warnings:** {r1['warnings']}")
+        if r1.get("retries", 0) > 0 and r1.get("attempts"):
+            lines.append("- **Attempt history (Run 1):**")
+            for att in r1["attempts"]:
+                lines.append(f"  - Attempt {att['attempt']} [{att['label']}]: failures={att.get('failures')} | raw={att.get('raw')}")
 
         for idx, r in enumerate(runs[1:], 2):
             same = r["answer"] == r1["answer"]
             cids = [_canon_cit_id(c["act"], c["section"]) for c in r["citations"]]
             lines.append(
                 f"- **Run {idx} (seed={r['seed']}):** `{r['label']}` | citations={cids} | "
-                f"identical_to_run_1=`{same}` | flags=`{r['flags'] or 'none'}`"
+                f"rewritten={r.get('rewritten_queries', [])} | identical_to_run_1=`{same}` | flags=`{r['flags'] or 'none'}`"
             )
+            for c in r["citations"]:
+                tag = "VALID" if c["valid"] else "INVALID"
+                cid = _canon_cit_id(c["act"], c["section"])
+                lines.append(f"  - `[{tag}]` {cid} | quote=`{c['quote']}`")
+            if r.get("retries", 0) > 0 and r.get("attempts"):
+                lines.append(f"  - **Attempt history (Run {idx}):**")
+                for att in r["attempts"]:
+                    lines.append(f"    - Attempt {att['attempt']} [{att['label']}]: failures={att.get('failures')} | raw={att.get('raw')}")
             if r["flags"] or r["label"] != r1["label"]:
                 lines.append(f"  - **Full Answer (Run {idx}):** {r['answer']}")
                 lines.append(f"  - **Limitations (Run {idx}):** {r['limitations']}")
@@ -295,6 +403,7 @@ def main() -> None:
     parser.add_argument("--batch", choices=["q", "b", "all"], default="all", help="Run Q1-Q11, B1-B14, or all")
     parser.add_argument("--results", type=Path, default=DEFAULT_RESULTS_PATH)
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT_PATH)
+    parser.add_argument("--before", type=Path, default=None, help="Optional prior BATTERY_REPORT.md for before/after table")
     args = parser.parse_args()
 
     orig_seed = os.environ.get("LLM_SEED")
@@ -323,7 +432,12 @@ def main() -> None:
                     seed=s,
                     pause_sec=2.0,
                 )
-                run["flags"] = evaluate_run_flags(item, run)
+                run["flags"] = evaluate_run_flags(
+                    item,
+                    run,
+                    sections_by_key=searcher.sections_by_key,
+                    amended_by_map=getattr(searcher, "amended_by", None),
+                )
                 runs.append(run)
 
             existing[qid] = {
@@ -344,7 +458,7 @@ def main() -> None:
             flags_str = "; ".join(all_flags) if all_flags else "none"
             print(f"{rec['id']:<4} | {rec['expected']:<8} | {labels_str:<28} | {flags_str[:35]:<35} | {rec['coverage']}")
 
-        write_battery_report(ordered, gold_map, args.report)
+        write_battery_report(ordered, gold_map, args.report, before_path=args.before)
         print(f"\nWrote {args.report} ({len(ordered)} questions).")
     finally:
         if orig_seed is None:

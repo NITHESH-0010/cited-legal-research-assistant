@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import pickle
+import re
 from typing import Any
 
 from dotenv import load_dotenv
@@ -35,6 +36,34 @@ from src.retrieval.query_utils import (
 from src.retrieval.units import SECTIONS_PATH, load_sections, make_parent_key
 
 
+def build_schedule_links(sections: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Build deterministic bidirectional links between Schedules and same-Act sections."""
+    links: dict[str, list[str]] = {}
+    for sec in sections:
+        if sec.get("status") != "schedule" and "schedule" not in str(sec.get("section_number", "")).lower():
+            continue
+        act = sec["act_name"]
+        sched_key = make_parent_key(act, sec["section_number"])
+
+        # Schedule header: e.g. "[See section 33 (1)]" -> Schedule -> Sec 33
+        header_match = re.search(r"See\s+section\s+(\d+[A-Z]?)", sec.get("text", "")[:250], re.IGNORECASE)
+        if header_match:
+            hdr_key = make_parent_key(act, header_match.group(1).upper())
+            links.setdefault(sched_key, [])
+            if hdr_key not in links[sched_key]:
+                links[sched_key].append(hdr_key)
+
+        # Schedule rows: "under sub-section (5) of section 8" -> Sec 8 -> Schedule
+        for row in sec.get("rows") or []:
+            row_blob = " ".join(str(v) for v in row.values())
+            for m in re.finditer(r"\bsection\s+(\d+[A-Z]?)\b", row_blob, re.IGNORECASE):
+                sec_key = make_parent_key(act, m.group(1).upper())
+                links.setdefault(sec_key, [])
+                if sched_key not in links[sec_key]:
+                    links[sec_key].append(sched_key)
+    return links
+
+
 class LegalSearcher:
     """Stateful searcher holding sections, ChromaDB collection, BM25 index, and embedder."""
 
@@ -56,6 +85,7 @@ class LegalSearcher:
         }
         self.cited_by = build_cited_by_map(self.sections)
         self.amended_by = build_amended_by_map(self.sections)
+        self.schedule_links = build_schedule_links(self.sections)
 
         if not CHROMA_DIR.exists() or not BM25_PATH.exists():
             raise FileNotFoundError(
@@ -448,6 +478,47 @@ class LegalSearcher:
                         "amended_target": f"{r['act_name']} Sec {r['section_number']}",
                     }
                 )
+
+        # Step 3 (Day 3 Run H): Deterministic Schedule <-> section expansion (e.g. DPDP Sec 8 -> Schedule -> Sec 33)
+        sched_links = getattr(self, "schedule_links", None)
+        if sched_links is None:
+            sched_links = build_schedule_links(list(self.sections_by_key.values()))
+
+        def _add_schedule_target(target_key: str) -> None:
+            if target_key in existing_keys:
+                return
+            target_sec = self.sections_by_key.get(target_key)
+            if not target_sec:
+                return
+            existing_keys.add(target_key)
+            related_enriched.append(
+                {
+                    "act_name": target_sec["act_name"],
+                    "section_number": target_sec["section_number"],
+                    "section_title": target_sec["section_title"],
+                    "chapter": target_sec["chapter"],
+                    "status": target_sec["status"],
+                    "status_note": target_sec.get("status_note"),
+                    "footnotes": target_sec.get("footnotes", []),
+                    "text": target_sec["text"],
+                    "match_type": "related",
+                    "score": 0.0,
+                    "vector_similarity": None,
+                }
+            )
+
+        # Pass 1: sections in results -> linked Schedule (e.g. DPDP Sec 8 -> Schedule)
+        for r in resp["results"]:
+            r_key = make_parent_key(r["act_name"], r["section_number"])
+            for target_key in sched_links.get(r_key, []):
+                _add_schedule_target(target_key)
+
+        # Pass 2: any Schedule in results or newly added related_enriched -> header section (e.g. Schedule -> Sec 33)
+        for item in list(resp["results"]) + list(related_enriched):
+            if item.get("status") == "schedule" or "schedule" in str(item.get("section_number", "")).lower():
+                s_key = make_parent_key(item["act_name"], item["section_number"])
+                for target_key in sched_links.get(s_key, []):
+                    _add_schedule_target(target_key)
 
         return {
             "query": resp["query"],

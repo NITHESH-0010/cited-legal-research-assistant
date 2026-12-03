@@ -51,10 +51,10 @@ def format_citation_id(act_name: str, section_number: str) -> str:
 
 
 def normalize_for_quote(text: str) -> str:
-    """Normalize case, brackets, quotes, dashes, and whitespace for quote matching."""
+    """Normalize case, brackets, quotes (removed), dashes, and whitespace for quote matching."""
     t = text.lower()
     t = t.replace("[", " ").replace("]", " ")
-    t = t.replace("“", '"').replace("”", '"').replace("‘", "'").replace("’", "'")
+    t = re.sub(r'["\'“”‘’]', "", t)
     t = t.replace("––", "-").replace("–", "-").replace("—", "-")
     t = re.sub(r"\s+", " ", t)
     return t.strip()
@@ -144,6 +144,8 @@ def validate_answer(
                     norm_title = normalize_for_quote(sec_record.get("section_title", ""))
                     if norm_title and norm_quote == norm_title:
                         warnings.append(f"Quote for {key} is only the section title/heading.")
+                    elif norm_title and norm_quote.startswith(norm_title) and len(norm_quote.split()) <= len(norm_title.split()) + 5:
+                        warnings.append(f"Quote for {key} is only the section heading plus its first words.")
                     if len(quote.split()) < 5:
                         warnings.append(f"Quote for {key} is shorter than 5 words ({len(quote.split())} words).")
             if sec_record.get("status") == "omitted" and "omitted" not in answer.lower():
@@ -179,14 +181,33 @@ def validate_answer(
             )
 
     # (e) Every sentence of the answer must contain at least one citation
+    quote_tokens = set(
+        re.findall(r"[a-z0-9]+", " ".join(str(c.get("quote", "")) for c in citations).lower())
+    )
     for idx, sent in enumerate(split_sentences(answer), start=1):
         sent_cits = extract_inline_citations(sent)
         if not sent_cits:
             failures.append(f"Sentence {idx} has no inline citation: {sent[:80]!r}")
-        elif re.search(r"\bnot\s+(?:stated|provided)\b", sent, re.IGNORECASE):
-            warnings.append(
-                f"Sentence {idx} states something is 'not stated'/'not provided' with a citation (belongs in limitations): {sent[:80]!r}"
-            )
+        else:
+            if re.search(r"\bnot\s+(?:stated|provided)\b", sent, re.IGNORECASE):
+                warnings.append(
+                    f"Sentence {idx} states something is 'not stated'/'not provided' with a citation (belongs in limitations): {sent[:80]!r}"
+                )
+            sent_clean = re.sub(r"\[[^\]]+\]", " ", sent)
+            sent_words = set(re.findall(r"[a-z0-9]+", sent_clean.lower()))
+            if len(sent_words) >= 4 and quote_tokens and (len(sent_words & quote_tokens) / len(sent_words)) < 0.20:
+                warnings.append(
+                    f"Sentence {idx} has low word overlap (<20%) with cited quotes: {sent[:80]!r}"
+                )
+
+    # (f) Non-failing warning if limitations names a section or says omitted/amended
+    limitations_text = str(parsed.get("limitations") or "").strip()
+    if limitations_text:
+        for l_idx, l_sent in enumerate(split_sentences(limitations_text), start=1):
+            if re.search(r"\b(?:section|sec\.?)\s+\d+[a-z]*\b|\bomitted\b|\bamended\b", l_sent, re.IGNORECASE):
+                warnings.append(
+                    f"Limitations sentence {l_idx} names a section or omitted/amended status (positive claims belong in answer): {l_sent[:80]!r}"
+                )
 
     # Deduplicate failure and warning messages while preserving order
     unique_failures = list(dict.fromkeys(failures))

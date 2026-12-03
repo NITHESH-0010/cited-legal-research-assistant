@@ -49,6 +49,11 @@ def test_battery_posthoc_flags_and_gold(tmp_path: Path):
     assert "AMENDED_BY_UNCITED" in flags
     assert any("ADVICE_PHRASE" in f for f in flags)
 
+    # REFUSAL_ON_ANSWERABLE + Jaccard "n/a" when both sets empty
+    ref_run = {**run_bad, "label": "REFUSAL", "answerable": False, "answer": "No", "citations": []}
+    assert "REFUSAL_ON_ANSWERABLE" in evaluate_run_flags(item, ref_run)
+    assert compute_seed_metrics([ref_run, ref_run])["cited_jaccard"] == "n/a"
+
     run_good = {
         **run_bad,
         "retrieved_ids": ["[DPDP Act, Sec 11]"],

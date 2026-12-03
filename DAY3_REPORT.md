@@ -78,5 +78,12 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **Gold coverage:** `no gold` (`tests/gold_sections.json` contains only placeholder `?` entries).
 - **Tests:** Fast `pytest -v`: **`38 passed, 2 deselected in 0.74s`**; Full `pytest -m "slow or not slow" -v`: **`40 passed in 40.71s`**.
 
-## 9. Plan for Day 4
+## 9. Run H Fixes & Battery Re-Run (Counts Only)
+- **Battery (`BATTERY_REPORT_2.md`, `53` runs across `25` questions):** `39 VERIFIED`, `14 REFUSAL`, `0 UNVERIFIED` (down from `3 UNVERIFIED` in Run G); `13` total flags (down from `16`): `LOW_QUOTE_OVERLAP`: `6`, `BEHAVIOR_MISMATCH`: `3` (`B2`), `REFUSAL_ON_ANSWERABLE`: `3` (`B3`), `AMENDED_BY_UNCITED`: `1` (`B7` R2), `UNQUOTED_NUM`: `0`, `ADVICE_PHRASE`: `0`.
+- **Q1–Q11 (`11` runs):** `8 VERIFIED`, `3 REFUSAL`, `0 UNVERIFIED`; `1` flag (`LOW_QUOTE_OVERLAP` on `Q11`).
+- **B1–B14 (`42` runs across 3 seeds):** `31 VERIFIED`, `11 REFUSAL`, `0 UNVERIFIED`; `14/14` achieved `3/3` seed label agreement (`B9` went `2/3 -> 3/3 VERIFIED`, `B11` went `2/3 -> 3/3 REFUSAL`, `B12` went `2/3 -> 3/3 VERIFIED`).
+- **Regression & revert:** `B2` regressed from `3/3 REFUSAL` (Run G) to `3/3 VERIFIED` (Run H); reverting prompt Rule 9 restored `2/3 REFUSAL` (`seed=0,2`), with `seed=1` still `VERIFIED`.
+- **Tests:** Fast `pytest -v`: **`42 passed, 2 deselected in 1.30s`**; Full `pytest -m "slow or not slow" -v`: **`44 passed in 40.28s`**.
+
+## 10. Plan for Day 4
 - Build the Streamlit UI (`src/app/`) displaying the cited answer, `VERIFIED`/`REFUSAL`/`UNVERIFIED` status, side-by-side source section text, refusal handling, and "not legal advice" disclaimer.

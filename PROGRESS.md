@@ -1,24 +1,24 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 3 hardening in progress (Run G measurement done), Day 4 not started
-- **Last code commit:** `d22ae68` (2026-12-02 17:31:19 +0530)
+- **Status:** Day 3 hardening in progress (Run H), Day 4 not started
+- **Last code commit:** `3e14369` (2026-12-03 13:05:56 +0530)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
-  - Day 3 (Run G): `25`-question battery (`53` uncached runs across `Q1`–`Q11` + `B1`–`B14` seeds `0,1,2`), `16` post-hoc flags, `BATTERY_REPORT.md` -> `DAY3_REPORT.md`
+  - Day 3 (Run H): Quote-removal normalization, Schedule<->Sec 8/33 expansion, prompt/display fixes (Rule 9 reverted after B2 regression), `BATTERY_REPORT_2.md` -> `DAY3_REPORT.md`
 - **Key numbers:**
-  - Tests: `38 passed, 2 deselected in 0.74s` (fast `pytest -v`), `40 passed in 40.71s` (full)
-  - Battery (`53` runs): `27 VERIFIED`, `23 REFUSAL`, `3 UNVERIFIED`; `11/14` `3/3` seed agreement; `16` flags; `no gold`
+  - Tests: `42 passed, 2 deselected in 1.30s` (fast `pytest -v`), `44 passed in 40.28s` (full)
+  - Run H Battery (`53` runs): `39 VERIFIED`, `14 REFUSAL`, `0 UNVERIFIED`; `13` flags (down from `16`); `B2` regressed (partially reverted to `2/3 REFUSAL`)
   - Seed stability (`LLM_SEED=0`, `--only 1,3 --repeat 3 --no-cache`): `3/3` identical on Q1 and `3/3` on Q3
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
   - Paraphrase eval (`n=12`): `hit@5 = 91.7%`, `recall@5 = 48.5%`, `recall@5+related = 58.9%`
   - Gate (`src/retrieval/config.py`): `HARD_LOW < 0.53` (or out-of-corpus Act), `SOFT_LOW < 0.70` or `overlap < 0.35`
 - **Public interfaces for Day 4:**
-  - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`) -> `VERIFIED`/`REFUSAL`/`UNVERIFIED`/`LLM_ERROR` + `warnings` + `attempts`
+  - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`) -> `VERIFIED`/`REFUSAL`/`UNVERIFIED`/`LLM_ERROR` + `warnings` + `attempts` + `status_lines`
   - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm [--show-answers] [--extra] [--timing] [--repeat N] [--no-cache]`
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
-- **Open issues:** IT Sec 43A vs DPDP Sec 44(2)(a) commencement not in corpus; Schedule amount/breach pairing not machine-checked; `16` Run G post-hoc flags (e.g. `AMENDED_BY_UNCITED`, `B11`/`B12`)
+- **Open issues:** `B2` seed=1 still `VERIFIED` even after Rule 9 revert; `B3` advice refused (`3/3`); `Q1`/`B5`/`B12` partial gold coverage
 - **Next action:** Day 4 Streamlit UI, refusal handling, and disclaimer
 
 ## Current status
@@ -76,6 +76,7 @@
 | 2026-12-02 17:02 IST | Day 3 Run E: recorded full attempt history on retries, added temperature=0.0 to rewrite/answer/cache-key, formatted Schedule as [DPDP Act, Schedule], deduped --extra to 11 distinct questions, added --repeat/--no-cache/--only + N=3 benchmark (12/12 VERIFIED), 3 new tests (35/35 passed) | src/llm/client.py, src/llm/rewrite.py, src/llm/answer.py, src/validate/citations.py, src/app/ask.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-02 17:31 IST | Day 3 Run F: added scripts/security_scan.py (PASS), robust fenced/prose JSON parsing + 'unparseable output' retry, 429 backoff test, LLM_SEED=0 (3/3 identical on Q1 & Q3), --timing latency stats (4.06s LLM / 2.54s direct), README setup, 4 new tests (39/39 passed) | scripts/security_scan.py, src/llm/client.py, src/llm/answer.py, scripts/smoke_llm.py, tests/test_llm_and_validator.py, README.md, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-02 17:48 IST | Day 3 Run G: created tests/battery_questions.json (Q1-Q11 + B1-B14) & scripts/battery.py with post-hoc checks (a)-(g), ran 53 uncached runs across seeds 0/1/2, generated BATTERY_REPORT.md (16 flags, 11/14 3/3 seed agreement, no gold), 1 new test (40/40 passed) | tests/battery_questions.json, scripts/battery.py, tests/test_battery_runner.py, BATTERY_REPORT.md, DAY3_REPORT.md, PROGRESS.md | Done |
+| 2026-12-03 13:20 IST | Day 3 Run H: locked gold_sections.json (3e14369), removed quote chars in normalization, added Schedule<->Sec 8/33 expansion, updated prompt/display + validator warnings, updated battery.py flags & gold coverage, ran BATTERY_REPORT_2.md (39 VERIFIED, 14 REFUSAL, 0 UNVERIFIED, 13 flags; reverted Rule 9 after B2 regression), 4 new tests (44/44 passed) | src/validate/citations.py, src/retrieval/search.py, src/llm/answer.py, scripts/battery.py, tests/*, BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
