@@ -71,17 +71,30 @@ def check_behavior(expected: str, run: dict[str, Any], qid: str) -> bool:
     return True
 
 
+def _strip_display_wrappers(answer: str) -> str:
+    """Strip deterministic status lines and display-only Related provision notes before checking."""
+    kept: list[str] = []
+    for ln in answer.splitlines():
+        s = ln.strip()
+        if re.match(r"^\[[^\]]+\]\s+status:.*\(per the provided text\)", s):
+            continue
+        if s.startswith("Related provision (from the provided text):"):
+            continue
+        kept.append(ln)
+    return "\n".join(kept).strip()
+
+
 def check_unquoted_numbers(
     answer: str,
     citations: list[dict[str, Any]],
     sections_by_key: dict[str, dict[str, Any]] | None = None,
 ) -> list[str]:
     """Compare digits against cited section text and amount words (crore/lakh/rupees) against quotes."""
-    if not answer.strip():
+    stripped = _strip_display_wrappers(answer)
+    if not stripped:
         return []
-    # Strip status metadata lines, bracketed citations, Act years (2000, 2023), and explicit 'section N' refs
-    body_lines = [ln for ln in answer.splitlines() if "status:" not in ln or "(per the provided text)" not in ln]
-    cleaned = re.sub(r"\[[^\]]+\]", " ", "\n".join(body_lines))
+    # Strip bracketed citations, Act years (2000, 2023), and explicit 'section N' refs
+    cleaned = re.sub(r"\[[^\]]+\]", " ", stripped)
     cleaned = re.sub(r"\b(?:section|sections|sec\.?)\s+\d+[a-z]*\b", " ", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\b(?:2000|2023)\b", " ", cleaned)
 
@@ -130,13 +143,16 @@ def check_amended_by_uncited(
         "Information Technology Act, 2000::87": ["Digital Personal Data Protection Act, 2023::44"],
     }
     lims_low = (run.get("limitations") or "").lower()
+    ans_low = (run.get("answer") or "").lower()
+    has_display_note = "related provision (from the provided text):" in ans_low
     for ckey in cited_keys:
         for amend_key in amap.get(ckey, []):
             if amend_key in cited_keys:
                 continue
-            # Check if limitations mentions the amending section number or omitted
             amend_sec_num = amend_key.split("::")[-1].lower()
             if amend_sec_num in lims_low or "omitted" in lims_low:
+                continue
+            if has_display_note and f"sec {amend_sec_num}" in ans_low:
                 continue
             return True
     return False
@@ -144,12 +160,13 @@ def check_amended_by_uncited(
 
 def check_low_quote_overlap(answer: str, citations: list[dict[str, Any]]) -> bool:
     """Flag if any cited sentence has < 20% word overlap with its cited quotes."""
-    if not answer.strip() or not citations:
+    stripped = _strip_display_wrappers(answer)
+    if not stripped or not citations:
         return False
     quote_tokens = set(re.findall(r"[a-z0-9]+", " ".join(c.get("quote", "") for c in citations).lower()))
     if not quote_tokens:
         return False
-    for sent in split_sentences(answer):
+    for sent in split_sentences(stripped):
         sent_clean = re.sub(r"\[[^\]]+\]", " ", sent)
         words = set(re.findall(r"[a-z0-9]+", sent_clean.lower()))
         if len(words) < 4:
@@ -189,11 +206,12 @@ def evaluate_run_flags(
         flags.append("REFUSAL_ON_ANSWERABLE")
     elif not check_behavior(item["expected"], run, item["id"]):
         flags.append(f"BEHAVIOR_MISMATCH(exp={item['expected']},got={run['label']})")
-    unquoted = check_unquoted_numbers(
-        run.get("answer", ""), run.get("citations", []), sections_by_key=sections_by_key
-    )
-    if unquoted:
-        flags.append(f"UNQUOTED_NUM({','.join(unquoted)})")
+    if run["label"] != "LLM_ERROR":
+        unquoted = check_unquoted_numbers(
+            run.get("answer", ""), run.get("citations", []), sections_by_key=sections_by_key
+        )
+        if unquoted:
+            flags.append(f"UNQUOTED_NUM({','.join(unquoted)})")
     if check_amended_by_uncited(run, amended_by_map=amended_by_map):
         flags.append("AMENDED_BY_UNCITED")
     if check_low_quote_overlap(run.get("answer", ""), run.get("citations", [])):
@@ -352,7 +370,7 @@ def write_battery_report(
 ) -> None:
     commit_lbl = _git_commit_label()
     lines: list[str] = [
-        "# Day 3 Run H — Battery Measurement Report",
+        "# Day 3 Run J — Battery Measurement Report",
         "",
         f"**Produced from commit:** `{commit_lbl}`",
         "",
@@ -510,6 +528,14 @@ def main() -> None:
                     seed=s,
                     pause_sec=2.0,
                 )
+                if run["label"] == "LLM_ERROR":
+                    run = run_single_question(
+                        item["query"],
+                        searcher=searcher,
+                        seed=s,
+                        pause_sec=5.0,
+                    )
+                    run["rerun"] = True
                 run["flags"] = evaluate_run_flags(
                     item,
                     run,

@@ -1001,3 +1001,182 @@ def test_nearest_span_under_half_second_on_longest_section():
     elapsed = time.perf_counter() - t0
     assert elapsed < 0.5
     assert len(span) > 0
+
+
+def test_status_line_amended_by_and_66a(tmp_path: Path):
+    sec_map, secs = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    s66a = sec_map[make_parent_key(IT_ACT, "66A")]
+    q43a = _eight_word_verbatim(s43a["text"])
+    q66a = _eight_word_verbatim(s66a["text"])
+
+    stub = _make_stub_searcher(secs)
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "OK",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 1.0,
+        "top_term_overlap": 1.0,
+        "sections": [{**s43a, "match_type": "direct", "score": 1.0, "vector_similarity": 1.0}],
+        "related_sections": [],
+    }
+    raw_43a = json.dumps(
+        {
+            "answerable": True,
+            "answer": "Section 43A covers compensation [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": q43a}],
+            "limitations": "",
+        }
+    )
+    res_43a = generate_answer(
+        "section 43A",
+        searcher=stub,
+        client=LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, mock_responses=[raw_43a]),
+    )
+    assert res_43a["status_lines"] == [
+        "[IT Act, Sec 43A] status: in-force (per the provided text); an amending provision is listed below"
+    ]
+
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "OK",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 1.0,
+        "top_term_overlap": 1.0,
+        "sections": [{**s66a, "match_type": "direct", "score": 1.0, "vector_similarity": 1.0}],
+        "related_sections": [],
+    }
+    raw_66a = json.dumps(
+        {
+            "answerable": True,
+            "answer": "Section 66A is omitted [IT Act, Sec 66A].",
+            "citations": [{"act": "IT Act", "section": "66A", "quote": q66a}],
+            "limitations": "",
+        }
+    )
+    res_66a = generate_answer(
+        "section 66A",
+        searcher=stub,
+        client=LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, mock_responses=[raw_66a]),
+    )
+    assert res_66a["status_lines"] == [
+        "[IT Act, Sec 66A] status: omitted (per the provided text)"
+    ]
+
+
+def test_retry_keeps_other_claims(tmp_path: Path):
+    sec_map, secs = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    s8 = sec_map[make_parent_key(DPDP_ACT, "8")]
+    s33 = sec_map[make_parent_key(DPDP_ACT, "33")]
+    q43a = _eight_word_verbatim(s43a["text"])
+    q8 = _eight_word_verbatim(s8["text"])
+    q33 = _eight_word_verbatim(s33["text"])
+
+    stub = _make_stub_searcher(secs)
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "OK",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 1.0,
+        "top_term_overlap": 1.0,
+        "sections": [
+            {**s43a, "match_type": "direct", "score": 1.0, "vector_similarity": 1.0},
+            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
+            {**s33, "match_type": "hybrid", "score": 0.8, "vector_similarity": 0.8},
+        ],
+        "related_sections": [],
+    }
+
+    bad_3 = json.dumps(
+        {
+            "answerable": True,
+            "answer": (
+                "Body corporates must protect data [IT Act, Sec 43A]. "
+                "Data fiduciaries must notify breaches [DPDP Act, Sec 8]. "
+                "The Board may impose penalties [DPDP Act, Sec 33]."
+            ),
+            "citations": [
+                {"act": "IT Act", "section": "43A", "quote": q43a},
+                {"act": "DPDP Act", "section": "8", "quote": "fabricated quote for sec 8"},
+                {"act": "DPDP Act", "section": "33", "quote": q33},
+            ],
+            "limitations": "",
+        }
+    )
+    good_3 = json.dumps(
+        {
+            "answerable": True,
+            "answer": (
+                "Body corporates must protect data [IT Act, Sec 43A]. "
+                "Data fiduciaries must notify breaches [DPDP Act, Sec 8]. "
+                "The Board may impose penalties [DPDP Act, Sec 33]."
+            ),
+            "citations": [
+                {"act": "IT Act", "section": "43A", "quote": q43a},
+                {"act": "DPDP Act", "section": "8", "quote": q8},
+                {"act": "DPDP Act", "section": "33", "quote": q33},
+            ],
+            "limitations": "",
+        }
+    )
+
+    client = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False)
+    seen_prompts: list[str] = []
+
+    def _dispatch(system: str, user: str, json_mode: bool, temperature: float = 0.0) -> str:
+        seen_prompts.append(user)
+        if len(seen_prompts) == 1:
+            return bad_3
+        assert "Keep all other sentences and citations unchanged; fix only the listed quotes/sentences" in user
+        return good_3
+
+    client._dispatch = _dispatch
+    res = generate_answer("section 43A and DPDP Act Sec 8", searcher=stub, client=client)
+    assert res["verification_status"] == "VERIFIED"
+    assert res["retries"] == 1
+    assert len(res["citation_results"]) == 3
+
+
+def test_503_unavailable_backoff_not_validation_retry(tmp_path: Path, monkeypatch):
+    import src.llm.client as client_mod
+
+    sec_map, secs = _sections_map()
+    s43a = sec_map[make_parent_key(IT_ACT, "43A")]
+    q43a = _eight_word_verbatim(s43a["text"])
+    stub = _make_stub_searcher(secs)
+    stub.get_context = lambda q, k=8: {
+        "query": q,
+        "low_confidence_tier": "OK",
+        "out_of_corpus_act": None,
+        "best_vector_similarity": 1.0,
+        "top_term_overlap": 1.0,
+        "sections": [{**s43a, "match_type": "direct", "score": 1.0, "vector_similarity": 1.0}],
+        "related_sections": [],
+    }
+    valid_json = json.dumps(
+        {
+            "answerable": True,
+            "answer": "Section 43A covers compensation [IT Act, Sec 43A].",
+            "citations": [{"act": "IT Act", "section": "43A", "quote": q43a}],
+            "limitations": "",
+        }
+    )
+
+    sleeps: list[float] = []
+    monkeypatch.setattr(client_mod.time, "sleep", lambda sec: sleeps.append(sec))
+    calls = {"n": 0}
+    client = LLMClient(provider="mock", cache_dir=tmp_path, use_cache=False, max_retries=2)
+
+    def _flaky_503(system: str, user: str, json_mode: bool, temperature: float = 0.0) -> str:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("503 UNAVAILABLE: high demand")
+        return valid_json
+
+    client._dispatch = _flaky_503
+    res = generate_answer("section 43A", searcher=stub, client=client)
+    assert res["verification_status"] == "VERIFIED"
+    assert res["retries"] == 0
+    assert client.call_count == 2
+    assert len(sleeps) == 1 and sleeps[0] >= 15.0

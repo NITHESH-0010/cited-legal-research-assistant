@@ -141,7 +141,7 @@ class LLMClient:
                 last_exc = exc
                 if attempt < self.max_retries:
                     msg_lower = str(exc).lower()
-                    if "429" in msg_lower or "resource_exhausted" in msg_lower or "rate" in msg_lower:
+                    if any(tok in msg_lower for tok in ("429", "resource_exhausted", "rate", "503", "unavailable")):
                         time.sleep(min(15.0 * (attempt + 1), 45.0))
                     else:
                         time.sleep(min(2.0 ** attempt, 8.0))

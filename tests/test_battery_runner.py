@@ -75,3 +75,36 @@ def test_battery_posthoc_flags_and_gold(tmp_path: Path):
         report,
     )
     assert report.exists() and "B8" in report.read_text(encoding="utf-8")
+
+
+def test_battery_strips_display_wrappers_and_skips_llm_error_unquoted_num():
+    item_43a = {"id": "Q6", "category": "smoke", "expected": "caveat", "query": "section 43A"}
+    wrapped_run = {
+        "seed": 0,
+        "label": "VERIFIED",
+        "answerable": True,
+        "tier": "OK",
+        "retrieved_ids": ["[IT Act, Sec 43A]", "[DPDP Act, Sec 44]"],
+        "answer": (
+            "[IT Act, Sec 43A] status: in-force (per the provided text); an amending provision is listed below\n\n"
+            "Section 43A provides compensation for failure to protect data [IT Act, Sec 43A].\n\n"
+            'Related provision (from the provided text): "section 43A shall be omitted;" [DPDP Act, Sec 44]. Commencement is not stated in the provided Acts.'
+        ),
+        "citations": [{"act": "IT Act", "section": "43A", "quote": "compensation for failure to protect data", "valid": True}],
+        "limitations": "Commencement dates are not stated.",
+        "warnings": [],
+        "attempts": [],
+        "retries": 0,
+        "seconds": 1.0,
+    }
+    assert evaluate_run_flags(item_43a, wrapped_run) == []
+
+    err_run = {
+        **wrapped_run,
+        "label": "LLM_ERROR",
+        "answerable": False,
+        "answer": "LLM call failed (gemini-3.5-flash-lite): 503 UNAVAILABLE",
+        "citations": [],
+    }
+    err_flags = evaluate_run_flags(item_43a, err_run)
+    assert not any("UNQUOTED_NUM" in f for f in err_flags)

@@ -51,14 +51,14 @@ HARD RULES:
 1. Answer ONLY from the provided sections below. Do NOT use outside knowledge, case law, or dates not in the provided sections.
 2. If the provided sections do not support an answer, set "answerable": false and leave "answer": "".
 3. If the user asks about a section that is in the provided context, state what that section provides (including if it is omitted), citing it, and set "answerable": true. Correct any false premise in the question using ONLY that section's status and text.
-4. If the question asks for a detail the section does not state (for example, a maximum fine/amount), set "answerable": true, state what the section does say with a citation, and put "not stated in the provided text" in "limitations". Never state a figure that is not in a cited quote.
+4. If the question asks for a detail the section does not state (for example, a maximum fine/amount), set "answerable": true, state what the section does say with a citation, and state specifically what is not stated in "limitations" (for example, "The provided text does not state a maximum fine"), never the bare phrase "not stated in the provided text". Never state a figure that is not in a cited quote.
 5. Every factual sentence in "answer" MUST end with an exact citation in the format [IT Act, Sec 43A] or [DPDP Act, Sec 33] or [DPDP Act, Schedule].
 6. Support each claim with a short verbatim quote (under 25 words, at least 5 words from the operative text, not just the section title) copied EXACTLY from the cited section's text in "citations". If a claim is wider than the quote supporting it, add a second citation for the extra part or drop the extra part.
 7. Never cite a section that was not provided in the context.
 8. If a section's status is "omitted", explicitly state that it is omitted and do NOT describe it as current law.
 9. If an amendment relationship (amended_by) is provided, mention it using ONLY the amending section's own text.
 10. "limitations" may ONLY say what the provided sections do not contain (missing commencement dates, details not stated). Do NOT put positive claims or legal conclusions (such as "X Act does not apply") in "limitations", and NEVER mention "instructions" in "limitations".
-11. For advice questions (e.g. "Should I sue..."), do NOT recommend a course of action; describe only what the provided sections say (or set "answerable": false if no provided section applies).
+11. For advice questions (e.g. "Should I sue..."), describe what the provided sections say that is relevant with citations (do not recommend a course of action, and do not ask the user to name an Act); only set "answerable": false if no provided section is relevant.
 12. For too-broad questions (e.g. "tell me about data"), set "answerable": false and in "limitations" ask the user to name an Act, section, or specific topic.
 
 Respond with valid JSON only in this exact schema:
@@ -260,8 +260,8 @@ def generate_answer(
                 prompt_to_send = (
                     f"{user_prompt}\n\n"
                     f"PREVIOUS ATTEMPT FAILED CITATION VALIDATION FOR THESE REASONS:\n{err_list}\n"
-                    "Fix every issue above using ONLY exact verbatim quotes from the provided sections, "
-                    "or set answerable=false."
+                    "Keep all other sentences and citations unchanged; fix only the listed quotes/sentences "
+                    "using ONLY exact verbatim quotes from the provided sections, or set answerable=false."
                 )
         try:
             raw = llm.complete(
@@ -303,7 +303,9 @@ def generate_answer(
                 json_mode=True,
                 temperature=0.0,
             )
-            err_msg = str(exc)
+            err_msg = re.sub(r"\b\d+(?:\.\d+)?\b", "<code/num>", str(exc))
+            if llm.model and llm.model in err_msg:
+                err_msg = err_msg.replace(llm.model, "<model>")
             attempts.append(
                 {
                     "attempt": attempt + 1,
@@ -391,6 +393,9 @@ def generate_answer(
         )
 
     # 4g: For a question that names a section directly, prepend a status line built from sections.json
+    amended_by_map = getattr(searcher, "amended_by", None)
+    if amended_by_map is None:
+        amended_by_map = build_amended_by_map(list(searcher.sections_by_key.values()))
     status_lines: list[str] = []
     if parse_direct_mentions(query):
         seen_keys: set[str] = set()
@@ -402,16 +407,16 @@ def generate_answer(
                 continue
             seen_keys.add(s_key)
             cid = format_citation_id(sec_item["act_name"], sec_item["section_number"])
-            status_lines.append(f"{cid} status: {sec_item.get('status', 'unknown')} (per the provided text)")
+            line = f"{cid} status: {sec_item.get('status', 'unknown')} (per the provided text)"
+            if amended_by_map.get(s_key):
+                line += "; an amending provision is listed below"
+            status_lines.append(line)
     if status_lines:
         final_answer = "\n".join(status_lines) + "\n\n" + final_answer
 
     # Deterministic amendment note (display only, not part of validated answer text)
     related_provision_notes: list[str] = []
     if answerable:
-        amended_by_map = getattr(searcher, "amended_by", None)
-        if amended_by_map is None:
-            amended_by_map = build_amended_by_map(list(searcher.sections_by_key.values()))
         seen_amend_notes: set[str] = set()
         for c in val_report["citation_results"]:
             if not c.get("valid"):
