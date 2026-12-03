@@ -1,16 +1,16 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 3 hardening in progress (Run I), Day 4 not started
-- **Last code commit:** `bfc2ca3` (2026-12-03 14:54:33 +0530)
+- **Status:** Day 3 hardening in progress (Run J), Day 4 not started
+- **Last code commit:** `49dae4d` (2026-12-03 15:52:59 +0530)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
-  - Day 3 (Run I): Live-path Schedule expansion (`_related_sections`), deterministic amendment note, `_find_nearest_span` speedup (`4.54 ms`), `75`-run battery -> `DAY3_REPORT.md`
+  - Day 3 (Run J): `amended_by` status wording, checker wrapper stripping (`29->7` on Run I), retry keeps claims, `503` backoff, Rule 4/11 tweak (`B3` `3/3 VERIFIED`), `75`-run battery -> `DAY3_REPORT.md`
 - **Key numbers:**
-  - Tests: `47 passed, 2 deselected in 1.52s` (fast `pytest -v`), `49 passed in 109.95s` (full)
-  - Run I Battery (`75` runs = `25` x `3` seeds, commit `bfc2ca3`): `53 VERIFIED`, `21 REFUSAL`, `1 LLM_ERROR`, `0 UNVERIFIED`; `29` flags
-  - Overall gold coverage (`must_cite=32`): R1=`84.4%`, R2=`87.5%`, R3=`78.1%`, `>=2/3` runs=`28/32` (`87.5%`)
+  - Tests: `51 passed, 2 deselected in 0.85s` (fast `pytest -v`), `53 passed in 20.19s` (full)
+  - Run J Battery (`75` runs = `25` x `3` seeds, commit `49dae4d`, `1` rerun): `51 VERIFIED`, `24 REFUSAL`, `0 UNVERIFIED`; `10` flags (`LOW_QUOTE_OVERLAP`: `6`, `REFUSAL_ON_ANSWERABLE`: `3`, `UNQUOTED_NUM`: `1`)
+  - Model-cited gold coverage (`must_cite=32`): R1=`81.2%`, R2=`84.4%`, R3=`81.2%`, `>=2/3` runs=`26/32` (`81.2%`)
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
   - Paraphrase eval (`n=12`): `hit@5 = 91.7%`, `recall@5 = 48.5%`, `recall@5+related = 58.9%`
   - Gate (`src/retrieval/config.py`): `HARD_LOW < 0.53` (or out-of-corpus Act), `SOFT_LOW < 0.70` or `overlap < 0.35`
@@ -18,7 +18,7 @@
   - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`) -> `VERIFIED`/`REFUSAL`/`UNVERIFIED`/`LLM_ERROR` + `warnings` + `attempts` + `status_lines` + `related_provision_notes`
   - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm [--show-answers] [--extra] [--timing] [--repeat N] [--no-cache]`
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
-- **Open issues:** `B3` advice refused (`3/3`); `Q1`/`B12` generation misses (`50%–75%` coverage despite `ret_miss=0`)
+- **Open issues:** `Q1`/`B12` model-cited coverage incomplete by design (surface in Day 4 `"Related provisions"` panel); `B7` (`2/3 REFUSAL`)
 - **Next action:** Day 4 Streamlit UI, refusal handling, and disclaimer
 
 ## Current status
@@ -79,6 +79,7 @@
 | 2026-12-03 13:20 IST | Day 3 Run H: locked gold_sections.json (3e14369), removed quote chars in normalization, added Schedule<->Sec 8/33 expansion, updated prompt/display + validator warnings, updated battery.py flags & gold coverage, ran BATTERY_REPORT_2.md (39 VERIFIED, 14 REFUSAL, 0 UNVERIFIED, 13 flags; reverted Rule 9 after B2 regression), 4 new tests (44/44 passed) | src/validate/citations.py, src/retrieval/search.py, src/llm/answer.py, scripts/battery.py, tests/*, BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-03 14:21 IST | Day 3 Run H completion: ran B2 prompt ablation (A-D), fixed Rule 10, added nearest-span fuzzy retry hint in validator, added deterministic injection guard (0 LLM calls), added B2 grounded-only criterion & commit header to battery.py, re-ran full 25-question battery into BATTERY_REPORT_2.md (36 VERIFIED, 17 REFUSAL, 0 UNVERIFIED, 8 flags, 14/14 3/3 seed agreement), 2 new tests (46/46 passed) | src/validate/citations.py, src/llm/answer.py, scripts/battery.py, tests/test_llm_and_validator.py, BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-03 15:09 IST | Day 3 Run I: moved Schedule expansion to _related_sections (live-path fix), added deterministic Related provision note, sped up _find_nearest_span (133ms->4.5ms), committed code (bfc2ca3), ran 75-run battery into BATTERY_REPORT_2.md (overall gold >=2/3=87.5%, 28/32), 3 new tests (49/49 passed) | src/retrieval/search.py, src/llm/answer.py, src/validate/citations.py, scripts/battery.py, tests/test_llm_and_validator.py, BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
+| 2026-12-03 16:15 IST | Day 3 Run J: added amended_by status wording, stripped display wrappers in battery.py (29->7 flags on Run I), retry keeps other claims, 503 backoff, Rule 4+11 prompt tweak (B3 3/3 VERIFIED, 0 regressions), committed code (49dae4d), ran 75-run battery into BATTERY_REPORT_2.md (51 VERIFIED, 24 REFUSAL, 10 flags, gold >=2/3=81.2%), 4 new tests (53/53 passed) | src/llm/answer.py, src/llm/client.py, scripts/battery.py, tests/*, BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
