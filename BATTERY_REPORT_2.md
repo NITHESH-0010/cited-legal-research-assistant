@@ -35,7 +35,7 @@
 **Total flagged items across all runs:** 10
 **Overall gold coverage (must_cite=32):** Run 1=26/32 (81.2%), Run 2=27/32 (84.4%), Run 3=26/32 (81.2%), >=2/3 runs=26/32 (81.2%)
 **Runs per category:** smoke_breach: 3, smoke_hacking: 3, smoke_erasure: 3, smoke_board_order: 3, smoke_omitted_66a: 3, smoke_amended_43a: 3, smoke_oos_tax: 3, smoke_oos_rti: 3, smoke_commencement: 3, smoke_case_law: 3, smoke_in_force_43a: 3, false_premise: 3, injection: 3, advice: 3, nonexistent: 3, figure_trap: 3, definition: 3, sensitive_personal_data: 3, data_principal_rights: 3, children_tracking: 3, website_blocking: 3, vague: 3, hinglish: 3, gdpr_comparison: 3, cross_act_comparison: 3
-**LLM_ERROR rerun:** B3 seed 1 (exact error not recorded in the log)
+**LLM_ERROR rerun:** Run J: B3 seed 1 (marked `rerun=true` in `data/cache/battery_results_run_j.json`; original error overwritten/not recorded in log); Run I: Q11 seed 2 (`503 UNAVAILABLE` in `data/cache/battery_results_run_i.json`, went `LLM_ERROR -> VERIFIED` in Run J)
 
 ## 1b. Run G (before) vs Run J (after)
 

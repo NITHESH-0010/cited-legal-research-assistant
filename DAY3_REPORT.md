@@ -54,7 +54,7 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
 - **Model-cited coverage is incomplete on `Q1` and `B12` by design (`50%–75%`):** Even when all gold sections are retrieved (`ret_miss=0`), the LLM does not always cite every related provision; these will be surfaced in the Day 4 `"Related provisions"` UI panel.
 - **Flag definitions changed between Runs G, H, and J:** Run G flagged `AMENDED_BY_UNCITED` whenever DPDP Sec 44 was in context; Run H/I only flagged it when an amended section was cited without citing/mentioning Sec 44, added `REFUSAL_ON_ANSWERABLE`, and checked digits vs section text; Run J stripped deterministic status lines and `Related provision` notes, counted the note as a mention, and skipped `UNQUOTED_NUM` on `LLM_ERROR`.
 - **`LOW_QUOTE_OVERLAP` precision:** Simple `< 20%` token-overlap flags valid paraphrased sentences or short-heading quotes (e.g. `B5`, `Q5`, `Q6`, `B10`).
-- **`Q4` seed 0 false refusal (reproducible after Run J prompt tweak):** `Q4` was `3/3 VERIFIED` in Run I, but regressed to `2/3 VERIFIED, 1/3 REFUSAL` (`seed=0`) after the Run J prompt tweak.
+- **`Q4` seed 0 false refusal reproducible in Run J (before: `3/3 VERIFIED`):** Cause not isolated; Run J changed prompt, checker, retry, and backoff together.
 - **`B7` `2/3 REFUSAL` (`seed=1, 2`):** The refusal text contains a correct partial answer (`IT Act, Sec 43A` definition of `"sensitive personal data or information"`) with an unvalidated quote, rather than returning `answerable=true` with a caveat.
 - **`Q2` seed 2 penalty figures outside quote:** `"three years"` and `"five lakh rupees"` appear in the `IT Act, Sec 66` answer sentence (`UNQUOTED_NUM(lakh,rupees)`) without appearing in the cited quote.
 - **`Q5` R1 title-only quote for omission claim:** Quotes only `"Punishment for sending offensive messages through communication service"` (`IT Act, Sec 66A`) to support an omission claim.
@@ -126,8 +126,8 @@ Build the provider-agnostic LLM layer, query rewriting, `amended_by` corpus rela
   - `VERIFIED -> REFUSAL`: `('Q4', 0)`, `('B7', 1)`, `('B7', 2)`.
   - `REFUSAL -> VERIFIED`: `('B3', 0)`, `('B3', 1)`, `('B3', 2)`.
   - `Other`: `('Q11', 2, 'LLM_ERROR', 'VERIFIED')`.
-- **A2 Prompt A/B (`Q4, B7, B3, B1, B12, Q1` x seeds `0..4`):** Blocked by Gemini API `429 RESOURCE_EXHAUSTED` (daily free-tier quota exceeded during live run).
-- **A3 Unquoted Numbers / Amount / Duration Words (`51 VERIFIED` answers):** `3` flagged sentences total (`Q2`: `1` — `['five', 'lakh', 'rupees', 'three', 'years']` on seed 2; `B10`: `1` — `['two']` on seed 1; `B12`: `1` — `['5']` on seed 0).
+- **A2 Prompt A/B (`Q4, B7, B3, B1, B12, Q1` x seeds `0..4`):** Blocked by Gemini API `429 RESOURCE_EXHAUSTED` in Run K. In Run K2 (`gemini/gemini-3.5-flash-lite`, no cache), `Batch 1` (`Q4` s0 Run I prompt) and `Batch 2` (`B3` s0 Run I prompt) each hit `429 RESOURCE_EXHAUSTED` on their first run (`4` API calls made, `2` `LLM_ERROR` runs; remaining `19/20` in Batch 1 and `39/40` in Batch 2 `NOT RUN`).
+- **A3 Unquoted Numbers / Amount / Duration Words (`51 VERIFIED` answers):** `3` flagged sentences total (`Q2`: `1` — `['five', 'lakh', 'rupees', 'three', 'years']` on seed 2; `B10`: `1` — `['two']` on seed 1; `B12`: `1` — `['5']` on seed 0). Note: `B12` s0 is a false positive (section reference `"(5)"`), `B10` s1 is a paraphrased number, and `Q2` s2 is a real unquoted penalty figure that the existing `UNQUOTED_NUM` flag did NOT catch.
 
 ## 14. Plan for Day 4
 - Build the Streamlit UI (`src/app/`) displaying the cited answer, `VERIFIED`/`REFUSAL`/`UNVERIFIED` status, side-by-side source section text, `"Related provisions"` panel, refusal handling, and "not legal advice" disclaimer.
