@@ -11,12 +11,13 @@ Every claim is backed by an exact section citation and quoted text from the sour
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
 ## Current Status
-- **Day 4 (Run B — UI panels & refusal handling):** Streamlit UI (`src/app/streamlit_app.py`) with side-by-side source sections (quote highlighting, HTML escaping, omitted flagging, Schedule tables), `"Retrieved but not cited by the answer (not verified)"` panel, and calm `refusal_kind` handling (`60/60` fast `pytest` checks).
+- **Day 4 (Runs A–C Complete):** Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`) with side-by-side source highlighting, `OMITTED` status flagging, Schedule tables, `"Retrieved but not cited by the answer (not verified)"` panel, 5-way refusal handling, `"Not legal advice"` disclaimer, committed saved demo answers (`data/demo/demo_results.json`), `62/62` fast `pytest` (including `AppTest`), and `SECURITY SCAN: PASS`.
 
 ## Daily Reports
 - [DAY1_REPORT.md](DAY1_REPORT.md) — Day 1 scaffold, PDF ingestion, schedule table extraction, verification, and test results.
 - [DAY2_REPORT.md](DAY2_REPORT.md) — Day 2 retrieval units, ChromaDB + BM25 index, hybrid search CLI, and evaluation results.
 - [DAY3_REPORT.md](DAY3_REPORT.md) — Day 3 LLM wrapper, query rewriting, cited answer generation, citation validator, and `ask` CLI.
+- [DAY4_REPORT.md](DAY4_REPORT.md) — Day 4 Streamlit UI, source highlighting, refusal handling, saved demo data, and `AppTest` verification.
 
 ## Setup
 
@@ -90,8 +91,18 @@ python -m scripts.security_scan
 ```bash
 streamlit run src/app/streamlit_app.py
 ```
+- **Demo answers (no API key required):** The sidebar **Demo answers (saved, not live)** dropdown loads `9` saved battery results from `data/demo/demo_results.json` (marked with a `SAVED RESULT, NOT LIVE` banner) so you can inspect verified answers, refusals, source highlighting, and Schedule tables without calling an LLM.
+- With `LLM_PROVIDER=mock`, clicking **Ask** displays `"Mock provider: no live answer"`. Configure a live provider in `.env` for live queries.
 
-### 6. Run Tests & Evaluation
+### 6. Known Limitations
+- **IT Act Sec 43A vs DPDP Sec 44(2)(a):** IT Act PDF shows Sec 43A as in-force, while DPDP Sec 44(2)(a) states `"section 43A shall be omitted"` (commencement notification status is not in the corpus).
+- **`Q4` seed 0 false refusal:** Regressed from `3/3 VERIFIED` (Run I) to `2/3 VERIFIED, 1/3 REFUSAL` (`seed=0`) after the Run J changes.
+- **`B7` `2/3 REFUSAL`:** Refusal text (`seed=1, 2`) contains a correct partial answer (`IT Act, Sec 43A`) with an unvalidated quote instead of returning `answerable=true` with a caveat.
+- **Number-outside-quote gap (`Q2`, `B10`, `B12`):** `3/51` `VERIFIED` sentences contain numbers/number-words/duration words (`three years`, `five lakh rupees`, `two`, `5`) outside any cited quote.
+- **`UNQUOTED_NUM` misses `Q2` s2:** The existing `UNQUOTED_NUM` flag did not catch the unquoted penalty figure in `Q2` seed 2 (`"three years"`, `"five lakh rupees"`).
+- **Model-cited coverage incomplete on `Q1` and `B12` by design (`50%–75%`):** Uncited retrieved provisions are surfaced in the UI `"Retrieved but not cited by the answer (not verified)"` panel.
+
+### 7. Run Tests & Evaluation
 Fast suite (default, skips slow PDF/model tests):
 ```bash
 python -m pytest -v

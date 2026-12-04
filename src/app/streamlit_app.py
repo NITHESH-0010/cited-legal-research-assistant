@@ -1,4 +1,4 @@
-"""Streamlit UI for the Cited Legal Research Assistant (Day 4 Run B)."""
+"""Streamlit UI for the Cited Legal Research Assistant (Day 4 Run C)."""
 
 from __future__ import annotations
 
@@ -23,8 +23,14 @@ from src.app.ui_helpers import (
 from src.llm.client import DEFAULT_MODELS
 from src.validate.citations import format_citation_id, normalize_act_label
 
-DEFAULT_SAVED_RESULTS_PATH = Path("data/cache/battery_results_run_j.json")
+DEMO_RESULTS_PATH = Path("data/demo/demo_results.json")
+FALLBACK_CACHE_PATH = Path("data/cache/battery_results_run_j.json")
 SECTIONS_PATH = Path("data/processed/sections.json")
+
+FRIENDLY_PROVIDER_ERROR = (
+    "The AI provider is busy or out of quota. "
+    "Try again later or open a demo answer from the sidebar."
+)
 
 
 @st.cache_resource
@@ -46,6 +52,12 @@ def _get_provider_and_model() -> tuple[str, str]:
     provider = os.getenv("LLM_PROVIDER", "mock").strip().lower() or "mock"
     model = os.getenv("LLM_MODEL", "").strip() or DEFAULT_MODELS.get(provider, provider)
     return provider, model
+
+
+def _load_demo_or_cache() -> tuple[list[dict[str, Any]], str]:
+    if DEMO_RESULTS_PATH.exists():
+        return load_saved_results(DEMO_RESULTS_PATH), "Demo answers (saved, not live)"
+    return load_saved_results(FALLBACK_CACHE_PATH), "Dev: load saved battery answer (saved, not live)"
 
 
 def _get_retrieved_ids(result: dict[str, Any]) -> list[str]:
@@ -74,7 +86,8 @@ def _render_section_body(sec: dict[str, Any], quotes: list[str]) -> None:
 
 def _render_result(result: dict[str, Any], sections_map: dict[str, dict[str, Any]], is_saved: bool = False) -> None:
     if is_saved:
-        st.info("Showing **saved result (not live)** from battery log.")
+        run_info = result.get("run_name") or "saved battery run"
+        st.warning(f"SAVED RESULT, NOT LIVE — loaded from {run_info}.")
 
     label = result.get("label") or result.get("verification_status", "UNKNOWN")
     badge_text, badge_colour = status_badge(label)
@@ -172,7 +185,6 @@ def _render_result(result: dict[str, Any], sections_map: dict[str, dict[str, Any
                     else:
                         st.caption("Section text not found in sections.json.")
 
-    # Related provisions panel: retrieved but not cited
     uncited = retrieved_not_cited(retrieved_ids, citations)
     if uncited:
         st.divider()
@@ -193,6 +205,7 @@ def main() -> None:
         page_title="Cited Legal Research Assistant",
         layout="wide",
     )
+    st.session_state.setdefault("is_running", False)
 
     st.title("Cited Legal Research Assistant")
     st.caption(
@@ -202,7 +215,7 @@ def main() -> None:
     st.warning("Disclaimer: Not legal advice. For informational and research purposes only.")
 
     provider, model = _get_provider_and_model()
-    saved_records = load_saved_results(DEFAULT_SAVED_RESULTS_PATH)
+    saved_records, dropdown_header = _load_demo_or_cache()
     sections_map = get_sections_map()
 
     with st.sidebar:
@@ -211,7 +224,7 @@ def main() -> None:
         st.text_input("Model (read-only)", value=model, disabled=True)
 
         st.divider()
-        st.header("Dev: load saved battery answer")
+        st.header(dropdown_header)
         selected_record: dict[str, Any] | None = None
         if saved_records:
             options = [
@@ -227,29 +240,40 @@ def main() -> None:
                 idx = options.index(choice)
                 selected_record = saved_records[idx]
         else:
-            st.caption("No saved battery results file found.")
+            st.caption("No saved demo or battery results found.")
 
     query = st.text_area(
         "Ask a legal question about the IT Act 2000 or DPDP Act 2023:",
         value=selected_record["query"] if selected_record else "",
+        max_chars=500,
         height=90,
     )
-    ask_clicked = st.button("Ask", type="primary")
+    ask_clicked = st.button("Ask", type="primary", disabled=st.session_state["is_running"])
 
     if ask_clicked:
-        if not query.strip():
-            st.error("Please enter a question.")
+        cleaned_query = query.strip()
+        if not cleaned_query:
+            pass  # Ignore empty input
         elif provider == "mock":
             st.info("Mock provider: no live answer")
         else:
             from src.llm.answer import generate_answer
             from src.llm.client import LLMClient
 
-            searcher = get_searcher()
-            client = LLMClient(provider=provider, model=model)
-            with st.spinner("Generating cited answer..."):
-                res = generate_answer(query.strip(), searcher=searcher, client=client, k=8)
-            _render_result(res, sections_map, is_saved=False)
+            st.session_state["is_running"] = True
+            try:
+                searcher = get_searcher()
+                client = LLMClient(provider=provider, model=model, max_retries=0)
+                with st.spinner("Generating cited answer..."):
+                    res = generate_answer(cleaned_query, searcher=searcher, client=client, k=8)
+                if res.get("verification_status") == "LLM_ERROR":
+                    st.error(FRIENDLY_PROVIDER_ERROR)
+                else:
+                    _render_result(res, sections_map, is_saved=False)
+            except Exception:
+                st.error(FRIENDLY_PROVIDER_ERROR)
+            finally:
+                st.session_state["is_running"] = False
     elif selected_record is not None:
         _render_result(selected_record, sections_map, is_saved=True)
 

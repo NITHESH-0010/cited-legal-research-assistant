@@ -1,15 +1,15 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 4 Run B (source panel, related provisions, refusal handling), Run C not started
-- **Last code commit:** `49dae4d` (2026-12-03 15:52:59 +0530) -> Day 4 Run B on `src/app/`
+- **Status:** Day 4 Complete (Runs A–C), Day 5 not started
+- **Last code commit:** `49dae4d` (2026-12-03 15:52:59 +0530) -> Day 4 UI on `src/app/`
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
   - Day 3 (Run K/K2): Run I->J label diff (`A1`), `A3` audit (`3/51`), `A2` blocked by `429` -> `DAY3_REPORT.md`
-  - Day 4 (Run A–B): `src/app/ui_helpers.py`, `src/app/streamlit_app.py` (source highlighting, Schedule tables, related provisions, refusal handling), `tests/test_ui_helpers.py`
+  - Day 4 (Runs A–C): Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`), saved demo (`data/demo/demo_results.json`), `AppTest` + unit tests -> `DAY4_REPORT.md`
 - **Key numbers:**
-  - Tests: `60 passed, 2 deselected in 1.30s` (fast `pytest -v`), `53 passed in 20.19s` (Day 3 full)
+  - Tests: `62 passed, 2 deselected in 48.48s` (fast `pytest -v`, includes `AppTest`), `53 passed in 20.19s` (Day 3 full)
   - Run J Battery (`75` runs = `25` x `3` seeds, commit `49dae4d`, `1` rerun on `B3` seed `1`): `51 VERIFIED`, `24 REFUSAL`, `0 UNVERIFIED`; `10` flags (`LOW_QUOTE_OVERLAP`: `6`, `REFUSAL_ON_ANSWERABLE`: `3`, `UNQUOTED_NUM`: `1`)
   - Model-cited gold coverage (`must_cite=32`): R1=`81.2%`, R2=`84.4%`, R3=`81.2%`, `>=2/3` runs=`26/32` (`81.2%`)
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
@@ -22,13 +22,13 @@
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
 - **Open issues:** `Q4` seed 0 false refusal; `B7` `2/3 REFUSAL`; `UNQUOTED_NUM` misses `Q2` s2 (`Q2`, `B10`, `B12` number-outside-quote gap); `Q1`/`B12` partial gold coverage (surface in Day 4 `"Related provisions"` panel)
 - **Assessor requirements:** See [CEHPOINT_REQUIREMENTS.md](CEHPOINT_REQUIREMENTS.md) (clean-machine install, full review, daily portal reports, Day 5 link)
-- **Next action:** Day 4 Run C (final polish, smoke verification, and `DAY4_REPORT.md`)
+- **Next action:** Day 5 evaluation set (25+ questions), metrics table in README, and fixes from failures
 
 ## Current status
-- Day: 4 Run B (source panel, related provisions, refusal handling), Run C not started
-- Last updated: 2026-12-04 11:00 IST
-- Overall: Day 4 Run B complete (`60/60` fast `pytest`; side-by-side source highlighting, Schedule tables, related provisions, and 5-way refusal handling)
-- Next action: Day 4 Run C (final polish and `DAY4_REPORT.md`)
+- Day: 4 Complete (Runs A–C), Day 5 not started
+- Last updated: 2026-12-04 11:10 IST
+- Overall: Day 4 complete (`62/62` fast `pytest` incl. `AppTest`, `SECURITY SCAN: PASS`, `9` saved demo records in `data/demo/demo_results.json`, `DAY4_REPORT.md`)
+- Next action: Day 5 evaluation set (25+ questions), metrics, and fixes
 
 ## Day tracker
 | Day | Date | Goal | Status |
@@ -36,7 +36,7 @@
 | 1 | Wed 2 Dec | Scaffold + ingestion | Complete |
 | 2 | Thu 3 Dec | Hybrid retrieval | Complete |
 | 3 | Fri 4 Dec | Generation + citation validator | Complete |
-| 4 | Sat 5 Dec | UI + refusals | Not started |
+| 4 | Sat 5 Dec | UI + refusals | Complete |
 | 5 | Sun 6 Dec | Evaluation + fixes | Not started |
 | Buffer | 7-8 Dec | Polish + final push | Not started |
 
@@ -50,8 +50,8 @@
 - [x] Hybrid retrieval + direct section lookup
 - [x] LLM wrapper + cited answer generation
 - [x] Citation validator
-- [ ] Streamlit UI
-- [ ] Refusal handling + disclaimer
+- [x] Streamlit UI
+- [x] Refusal handling + disclaimer
 - [ ] Evaluation set (25+) and metrics
 - [ ] README + demo script
 - [ ] Final GitHub push
@@ -88,6 +88,7 @@
 | 2026-12-04 10:45 IST | Day 4 Run A: built pure UI helpers (src/app/ui_helpers.py), Streamlit UI skeleton with disclaimer, read-only sidebar & saved-battery viewer (src/app/streamlit_app.py), 4 fast unit tests (tests/test_ui_helpers.py), updated README.md & PROGRESS.md | src/app/ui_helpers.py, src/app/streamlit_app.py, tests/test_ui_helpers.py, README.md, PROGRESS.md | Done |
 | 2026-12-04 11:00 IST | Day 4 Run B: added build_highlight_segments, render_highlighted_html, retrieved_not_cited, refusal_kind, extract_limitation_citations, load_sections_map (ui_helpers.py); added side-by-side source panel with HTML-escaped quote highlighting, omitted flag, Schedule tables, related provisions panel & 5-way refusal handling (streamlit_app.py); added 5 tests (60/60 fast pytest); updated README.md & PROGRESS.md | src/app/ui_helpers.py, src/app/streamlit_app.py, tests/test_ui_helpers.py, README.md, PROGRESS.md | Done |
 | 2026-12-04 11:06 IST | Docs: created CEHPOINT_REQUIREMENTS.md (1 Dec 2026 assessor requirements + Requirement -> Status checklist) and linked it in PROGRESS.md CURRENT STATE | CEHPOINT_REQUIREMENTS.md, PROGRESS.md | Done |
+| 2026-12-04 11:10 IST | Day 4 Run C: created data/demo/demo_results.json (9 Run J records), updated .gitignore to track data/demo/, wired live error handling/500-char limit/disabled Ask/SAVED RESULT banner in streamlit_app.py, added demo schema + AppTest tests (62/62 fast pytest), security_scan PASS, created DAY4_REPORT.md, updated README.md & PROGRESS.md | .gitignore, data/demo/demo_results.json, src/app/streamlit_app.py, tests/test_ui_helpers.py, DAY4_REPORT.md, README.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |

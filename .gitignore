@@ -15,6 +15,7 @@ data/processed/*
 !data/processed/sections.json
 data/index/
 data/cache/
+!data/demo/
 data/chroma/
 *.db
 *.sqlite3

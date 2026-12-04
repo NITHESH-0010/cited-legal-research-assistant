@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -177,3 +178,53 @@ def test_refusal_kind_all_five_and_saved_battery() -> None:
     if run_j_path.exists():
         j_records = {(r["id"], r["seed"]): r for r in load_saved_results(run_j_path)}
         assert refusal_kind(j_records[("B2", 0)]) == "INJECTION"
+
+
+def test_demo_results_schema_and_no_api_keys() -> None:
+    demo_path = Path("data/demo/demo_results.json")
+    assert demo_path.exists(), "data/demo/demo_results.json must exist"
+    raw_text = demo_path.read_text(encoding="utf-8")
+    assert not re.search(r"AIza[0-9A-Za-z_-]{35}", raw_text)
+    assert not re.search(r"sk-[A-Za-z0-9_-]{20,}", raw_text)
+
+    records = load_saved_results(demo_path)
+    assert len(records) == 9
+    required_keys = {
+        "id",
+        "seed",
+        "query",
+        "label",
+        "tier",
+        "answer",
+        "citations",
+        "limitations",
+        "warnings",
+        "retrieved_ids",
+        "source",
+        "run_name",
+        "commit",
+    }
+    for rec in records:
+        assert required_keys.issubset(rec.keys())
+
+
+def test_streamlit_apptest_saved_demo_records() -> None:
+    try:
+        from streamlit.testing.v1 import AppTest
+    except Exception:
+        pytest.skip("streamlit.testing.v1.AppTest unavailable")
+
+    app_path = Path(__file__).resolve().parents[1] / "src" / "app" / "streamlit_app.py"
+    at = AppTest.from_file(str(app_path))
+    at.run(timeout=15)
+    assert not at.exception
+    assert any("Not legal advice" in w.value for w in at.warning)
+
+    options = list(at.sidebar.selectbox[0].options)
+    # Test 3 demo records from the sidebar dropdown (no LLM call)
+    for target_prefix in ("Q1 |", "Q7 |", "B7 |"):
+        match = next(opt for opt in options if opt.startswith(target_prefix))
+        at.sidebar.selectbox[0].select(match).run(timeout=15)
+        assert not at.exception
+        assert any("Not legal advice" in w.value for w in at.warning)
+        assert any("SAVED RESULT, NOT LIVE" in w.value for w in at.warning)
