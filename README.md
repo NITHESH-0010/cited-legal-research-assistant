@@ -11,7 +11,7 @@ Every claim is backed by an exact section citation and quoted text from the sour
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
 ## Current Status
-- **Day 3 Hardening (Run F, Day 4 not started):** Provider-agnostic LLM wrapper (`mock` | `gemini` | `anthropic` | `openai`), query rewriting, `amended_by` corpus linkage, cited answer generation (`temperature=0`, `seed` support), automated citation validator + robust JSON parsing + retry-once-then-refuse, `src.app.ask` CLI, `scripts/smoke_llm.py`, `scripts/security_scan.py`, and `39/39` `pytest` checks (`37` fast in `1.32s`) are complete.
+- **Day 4 (Run A — UI skeleton):** Streamlit UI skeleton (`src/app/streamlit_app.py`) and unit-tested UI helpers (`src/app/ui_helpers.py`) added on top of Day 3 (`51/51` fast `pytest` + `4` UI helper tests).
 
 ## Daily Reports
 - [DAY1_REPORT.md](DAY1_REPORT.md) — Day 1 scaffold, PDF ingestion, schedule table extraction, verification, and test results.
@@ -86,7 +86,12 @@ Run the repository secret scanner:
 python -m scripts.security_scan
 ```
 
-### 5. Run Tests & Evaluation
+### 5. Launch Streamlit UI (Day 4)
+```bash
+streamlit run src/app/streamlit_app.py
+```
+
+### 6. Run Tests & Evaluation
 Fast suite (default, skips slow PDF/model tests):
 ```bash
 python -m pytest -v
