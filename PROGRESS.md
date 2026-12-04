@@ -21,6 +21,7 @@
   - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm [--show-answers] [--extra] [--timing] [--repeat N] [--no-cache]`
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
 - **Open issues:** `Q4` seed 0 false refusal; `B7` `2/3 REFUSAL`; `UNQUOTED_NUM` misses `Q2` s2 (`Q2`, `B10`, `B12` number-outside-quote gap); `Q1`/`B12` partial gold coverage (surface in Day 4 `"Related provisions"` panel)
+- **Assessor requirements:** See [CEHPOINT_REQUIREMENTS.md](CEHPOINT_REQUIREMENTS.md) (clean-machine install, full review, daily portal reports, Day 5 link)
 - **Next action:** Day 4 Run C (final polish, smoke verification, and `DAY4_REPORT.md`)
 
 ## Current status
@@ -86,6 +87,7 @@
 | 2026-12-04 10:16 IST | Day 3 Run K2: ran A2 measurement (Batch 1 & Batch 2 hit 429 RESOURCE_EXHAUSTED on first run; 4 API calls made, 2 LLM_ERRORs), clarified LLM_ERROR logs in BATTERY_REPORT_2.md (Run J B3 s1 rerun vs Run I Q11 s2 503), updated DAY3_REPORT.md (A2/Q4/A3 wording) and PROGRESS.md | BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-04 10:45 IST | Day 4 Run A: built pure UI helpers (src/app/ui_helpers.py), Streamlit UI skeleton with disclaimer, read-only sidebar & saved-battery viewer (src/app/streamlit_app.py), 4 fast unit tests (tests/test_ui_helpers.py), updated README.md & PROGRESS.md | src/app/ui_helpers.py, src/app/streamlit_app.py, tests/test_ui_helpers.py, README.md, PROGRESS.md | Done |
 | 2026-12-04 11:00 IST | Day 4 Run B: added build_highlight_segments, render_highlighted_html, retrieved_not_cited, refusal_kind, extract_limitation_citations, load_sections_map (ui_helpers.py); added side-by-side source panel with HTML-escaped quote highlighting, omitted flag, Schedule tables, related provisions panel & 5-way refusal handling (streamlit_app.py); added 5 tests (60/60 fast pytest); updated README.md & PROGRESS.md | src/app/ui_helpers.py, src/app/streamlit_app.py, tests/test_ui_helpers.py, README.md, PROGRESS.md | Done |
+| 2026-12-04 11:06 IST | Docs: created CEHPOINT_REQUIREMENTS.md (1 Dec 2026 assessor requirements + Requirement -> Status checklist) and linked it in PROGRESS.md CURRENT STATE | CEHPOINT_REQUIREMENTS.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
