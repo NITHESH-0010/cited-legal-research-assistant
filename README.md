@@ -11,7 +11,7 @@ Every claim is backed by an exact section citation and quoted text from the sour
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
 ## Current Status
-- **Day 4 (Runs A–C Complete):** Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`) with side-by-side source highlighting, `OMITTED` status flagging, Schedule tables, `"Retrieved but not cited by the answer (not verified)"` panel, 5-way refusal handling, `"Not legal advice"` disclaimer, committed saved demo answers (`data/demo/demo_results.json`), `62/62` fast `pytest` (including `AppTest`), and `SECURITY SCAN: PASS`.
+- **Day 4 (Runs A–D Complete):** Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`) with `sys.path` launch bootstrap, side-by-side source highlighting, `OMITTED` status flagging, Schedule tables, `"Retrieved but not cited by the answer (not verified)"` panel, 5-way refusal handling, `"Not legal advice"` disclaimer, committed saved demo answers (`data/demo/demo_results.json`), `64/64` fast `pytest` (including `AppTest` & outside-CWD launch test), and `SECURITY SCAN: PASS`.
 
 ## Daily Reports
 - [DAY1_REPORT.md](DAY1_REPORT.md) — Day 1 scaffold, PDF ingestion, schedule table extraction, verification, and test results.

@@ -105,7 +105,7 @@
   },
   {
     "id": "Q5",
-    "seed": 0,
+    "seed": 1,
     "query": "what is section 66A",
     "label": "VERIFIED",
     "tier": "OK",
@@ -114,14 +114,13 @@
       {
         "act": "Information Technology Act, 2000",
         "section": "66A",
-        "quote": "Punishment for sending offensive messages through communication service",
+        "quote": "Omitted by the Jan Vishwas",
         "valid": true
       }
     ],
-    "limitations": "The provided text does not contain commencement dates beyond what is stated in the status note.",
+    "limitations": "The provided text does not state the original operative text of Section 66A.",
     "warnings": [
-      "Sentence 1 has low word overlap (<20%) with cited quotes: 'Section 66A of the IT Act is omitted [IT Act, Sec 66A].'",
-      "Sentence 2 has low word overlap (<20%) with cited quotes: 'It was omitted by the Jan Vishwas (Amendment of Provisions) Act, 2023 [IT Act, S'"
+      "Limitations sentence 1 names a section or omitted/amended status (positive claims belong in answer): 'The provided text does not state the original operative text of Section 66A.'"
     ],
     "retrieved_ids": [
       "[IT Act, Sec 66A]"

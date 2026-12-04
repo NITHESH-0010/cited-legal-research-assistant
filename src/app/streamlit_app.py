@@ -1,10 +1,17 @@
-"""Streamlit UI for the Cited Legal Research Assistant (Day 4 Run C)."""
+"""Streamlit UI for the Cited Legal Research Assistant (Day 4 Run D)."""
 
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import Any
+
+# Streamlit puts src/app on sys.path rather than the repo root; ensure the
+# repo root is importable when launched via `streamlit run src/app/streamlit_app.py`.
+_REPO_ROOT = str(Path(__file__).resolve().parents[2])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 import streamlit as st
 from dotenv import load_dotenv
@@ -254,6 +261,8 @@ def main() -> None:
         cleaned_query = query.strip()
         if not cleaned_query:
             pass  # Ignore empty input
+        elif len(cleaned_query) > 500:
+            st.error("Question must be 500 characters or fewer.")
         elif provider == "mock":
             st.info("Mock provider: no live answer")
         else:

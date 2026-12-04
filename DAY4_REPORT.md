@@ -13,14 +13,19 @@ Build the Streamlit web UI over the verified Day 1–3 pipeline: side-by-side ci
   - **"Retrieved but not cited by the answer (not verified)"** collapsed panel for uncited retrieved sections.
   - Calm 5-way `refusal_kind` handling (`HARD_OOS`, `INJECTION`, `NO_ANSWER`, `UNVERIFIED`, `LLM_ERROR`), showing retrieved sections for manual review on `UNVERIFIED`/`NO_ANSWER`, and surfacing `"The Acts may still be relevant"` when a refusal's `limitations` cites a section (e.g. `B7`).
 - **Run C (`data/demo/demo_results.json`, `.gitignore`, `src/app/streamlit_app.py`, `tests/test_ui_helpers.py`, `README.md`):**
-  - Created `data/demo/demo_results.json` with `9` saved battery records from Day 3 Run J (commit `49dae4d`, `"source": "saved battery run"`): `Q1 s0`, `Q3 s0`, `Q5 s0`, `Q6 s0`, `Q7 s0`, `B2 s0`, `B8 s0`, `B14 s0`, and `B7 s1` (refusal with partial answer). Updated `.gitignore` so `data/demo/` is tracked while `data/cache/` stays ignored.
+  - Created `data/demo/demo_results.json` with `9` saved battery records from Day 3 Run J (commit `49dae4d`, `"source": "saved battery run"`): `Q1 s0`, `Q3 s0`, `Q5 s1` (replaced `Q5 s0` in Run D; `flags=[]`), `Q6 s0`, `Q7 s0`, `B2 s0`, `B8 s0`, `B14 s0`, and `B7 s1` (refusal with partial answer). Updated `.gitignore` so `data/demo/` is tracked while `data/cache/` stays ignored.
   - Sidebar prefers `data/demo/demo_results.json` (`"Demo answers (saved, not live)"`), falling back to `data/cache/battery_results_run_j.json` if missing, and displays a visible `"SAVED RESULT, NOT LIVE"` banner.
-  - Live `Ask` path wraps `generate_answer()` in `try/except` with a spinner, disables the `Ask` button while running, limits input to `500` characters, ignores empty input, and displays a friendly message on `LLM_ERROR` or exception without retrying in a loop or showing stack traces/keys.
+  - Live `Ask` path wraps `generate_answer()` in `try/except` with a spinner (`LLMClient(..., max_retries=0)` so the spinner cannot hang ~45s on `429`/`503` backoff), disables the `Ask` button while running, limits input to `500` characters (both `max_chars=500` and server-side check), ignores empty input, and displays a friendly message on `LLM_ERROR` or exception without retrying in a loop or showing stack traces/keys.
+- **Run D (`src/app/streamlit_app.py`, `tests/test_ui_helpers.py`, `data/demo/demo_results.json`):**
+  - **Launch bug found & fixed:** Manual browser launch by the user hit `ModuleNotFoundError: No module named 'src'` because `streamlit run src/app/streamlit_app.py` puts `src/app` on `sys.path` rather than the repo root (missed by `AppTest` because `pytest` puts the repo root on `sys.path`). Added a `sys.path` bootstrap at the top of `src/app/streamlit_app.py` before any `from src...` import, verified `test_streamlit_app_launch_from_outside_cwd` failed without it and passed with it, and verified headless `streamlit run src/app/streamlit_app.py` started cleanly (`Local URL: http://localhost:8599`).
+  - Added stubbed `AppTest` coverage (`test_streamlit_apptest_stub_live_paths`) for `LLM_ERROR` friendly error (no `Traceback`), `>500`-char input truncation/rejection, empty input ignored, and disabled `Ask` button while busy.
+  - Replaced `Q5 s0` with `Q5 s1` (`flags=[]`) in `data/demo/demo_results.json` (still `9` records).
 
 ## 3. Verification Results (Real Results Only)
 - **Module import (`python -c "import src.app.streamlit_app; print('import ok')"`):** Passed (`import ok`) without loading ML models or calling any LLM.
-- **Fast `pytest -v` (`62 passed, 2 deselected in 48.48s`):**
-  - Includes `11` tests in `tests/test_ui_helpers.py` covering `status_badge`, `find_quote_span`, `build_highlight_segments`, `<script>` escaping in `render_highlighted_html`, `retrieved_not_cited`, `split_answer_blocks`, `refusal_kind` (all 5 kinds), `load_saved_results`, `data/demo/demo_results.json` schema + API-key regex scan, and `streamlit.testing.v1.AppTest`.
+- **Fast `pytest --durations=5 -v` (`LLM_PROVIDER=mock`, `64 passed, 2 deselected in 5.92s`):**
+  - Includes `13` tests in `tests/test_ui_helpers.py` covering `status_badge`, `find_quote_span`, `build_highlight_segments`, `<script>` escaping in `render_highlighted_html`, `retrieved_not_cited`, `split_answer_blocks`, `refusal_kind` (all 5 kinds), `load_saved_results`, `data/demo/demo_results.json` schema + API-key regex scan, `streamlit.testing.v1.AppTest` (saved demo + stubbed live paths), and outside-CWD subprocess launch.
+  - **Timing note:** Run C's `48.48s` was cold `.pyc` bytecode compilation after installing `streamlit`; warm `pytest --durations=5` is `5.92s` (`2.33s` `AppTest` saved demo, `1.56s` `AppTest` stub live paths, `1.02s` subprocess launch). Saved-result mode loads neither `LegalSearcher` nor `LLMClient`.
 - **Streamlit `AppTest` (`test_streamlit_apptest_saved_demo_records`):**
   - Executed `src/app/streamlit_app.py` in saved-result mode across `3` demo records (`Q1`, `Q7`, `B7` from `data/demo/demo_results.json`), verifying zero exceptions, `"Not legal advice"` disclaimer present, and `"SAVED RESULT, NOT LIVE"` banner present.
 - **Security scan (`python -m scripts.security_scan`):** `PASS` (`Tracked files scanned: 52 | findings: 0`, `Cache files scanned: 34 | findings: 0`, `Git history commits with findings: 0`).
@@ -32,6 +37,6 @@ Build the Streamlit web UI over the verified Day 1–3 pipeline: side-by-side ci
 
 ## 5. How to Run It
 ```powershell
-.\.venv\Scripts\streamlit.exe run src\app\streamlit_app.py
+streamlit run src/app/streamlit_app.py
 ```
 Select any entry under **Demo answers (saved, not live)** in the sidebar to inspect saved results without an API key.
