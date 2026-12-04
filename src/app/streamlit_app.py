@@ -1,4 +1,4 @@
-"""Streamlit UI for the Cited Legal Research Assistant (Day 4 Run A skeleton)."""
+"""Streamlit UI for the Cited Legal Research Assistant (Day 4 Run B)."""
 
 from __future__ import annotations
 
@@ -10,13 +10,21 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from src.app.ui_helpers import (
+    REFUSAL_MESSAGES,
+    extract_limitation_citations,
     load_saved_results,
+    load_sections_map,
+    refusal_kind,
+    render_highlighted_html,
+    retrieved_not_cited,
     split_answer_blocks,
     status_badge,
 )
 from src.llm.client import DEFAULT_MODELS
+from src.validate.citations import format_citation_id, normalize_act_label
 
 DEFAULT_SAVED_RESULTS_PATH = Path("data/cache/battery_results_run_j.json")
+SECTIONS_PATH = Path("data/processed/sections.json")
 
 
 @st.cache_resource
@@ -27,6 +35,12 @@ def get_searcher() -> Any:
     return LegalSearcher()
 
 
+@st.cache_data
+def get_sections_map() -> dict[str, dict[str, Any]]:
+    """Load and cache sections.json indexed by '[Act, Sec N]'."""
+    return load_sections_map(SECTIONS_PATH)
+
+
 def _get_provider_and_model() -> tuple[str, str]:
     load_dotenv()
     provider = os.getenv("LLM_PROVIDER", "mock").strip().lower() or "mock"
@@ -34,7 +48,31 @@ def _get_provider_and_model() -> tuple[str, str]:
     return provider, model
 
 
-def _render_result(result: dict[str, Any], is_saved: bool = False) -> None:
+def _get_retrieved_ids(result: dict[str, Any]) -> list[str]:
+    if "retrieved_ids" in result and result["retrieved_ids"]:
+        return list(result["retrieved_ids"])
+    ctx = result.get("context") or {}
+    secs = list(ctx.get("sections", [])) + list(ctx.get("related_sections", []))
+    return [format_citation_id(s["act_name"], s["section_number"]) for s in secs]
+
+
+def _render_section_body(sec: dict[str, Any], quotes: list[str]) -> None:
+    title = sec.get("section_title", "")
+    status = sec.get("status", "unknown")
+    st.markdown(f"**{title}**")
+    if str(status).lower() == "omitted":
+        st.error("Status: OMITTED (removed/omitted in the provided Act — not current law)")
+    else:
+        st.caption(f"Status: `{status}`")
+
+    rows = sec.get("rows")
+    if rows and "schedule" in str(sec.get("section_number", "")).lower():
+        st.table(rows)
+    else:
+        st.markdown(render_highlighted_html(sec.get("text", ""), quotes), unsafe_allow_html=True)
+
+
+def _render_result(result: dict[str, Any], sections_map: dict[str, dict[str, Any]], is_saved: bool = False) -> None:
     if is_saved:
         st.info("Showing **saved result (not live)** from battery log.")
 
@@ -48,43 +86,106 @@ def _render_result(result: dict[str, Any], is_saved: bool = False) -> None:
     with col2:
         st.markdown(f"**Confidence Tier:** `{tier}`")
 
+    r_kind = refusal_kind(result)
+    if r_kind is not None:
+        st.info(REFUSAL_MESSAGES[r_kind])
+
     blocks = split_answer_blocks(result.get("answer", ""))
     if blocks["status_lines"]:
         for sl in blocks["status_lines"]:
             st.caption(sl)
 
-    st.subheader("Answer")
-    st.write(blocks["body"] or "_No answer text._")
+    left_col, right_col = st.columns([1, 1])
 
-    if blocks["related_notes"]:
-        for note in blocks["related_notes"]:
-            st.info(note)
+    with left_col:
+        st.subheader("Answer")
+        st.write(blocks["body"] or "_No answer text._")
 
-    limitations = (result.get("limitations") or "").strip()
-    if limitations:
-        st.subheader("Limitations")
-        st.write(limitations)
+        if blocks["related_notes"]:
+            for note in blocks["related_notes"]:
+                st.info(note)
 
-    warnings = result.get("warnings") or []
-    with st.expander(f"Warnings ({len(warnings)})", expanded=False):
-        if warnings:
-            for w in warnings:
-                st.warning(str(w))
+        limitations = (result.get("limitations") or "").strip()
+        if limitations:
+            st.subheader("Limitations")
+            st.write(limitations)
+
+        if r_kind in ("NO_ANSWER", "HARD_OOS") and limitations:
+            lim_cits = extract_limitation_citations(limitations)
+            if lim_cits:
+                st.markdown("**The Acts may still be relevant** *(not verified)*:")
+                for lc in lim_cits:
+                    st.markdown(f"- `{lc}`")
+
+        warnings = result.get("warnings") or []
+        with st.expander(f"Warnings ({len(warnings)})", expanded=False):
+            if warnings:
+                for w in warnings:
+                    st.warning(str(w))
+            else:
+                st.write("No validator warnings.")
+
+        st.subheader("Citations")
+        citations = result.get("citation_results") or result.get("citations") or []
+        if not citations:
+            st.write("No citations.")
         else:
-            st.write("No validator warnings.")
+            for c in citations:
+                valid = bool(c.get("valid", False))
+                tag = "VALID" if valid else "INVALID"
+                act = c.get("act", "")
+                sec = c.get("section", "")
+                quote = c.get("quote", "")
+                st.markdown(f"- **[{tag}]** `{act}, {sec}` — \"{quote}\"")
 
-    st.subheader("Citations")
-    citations = result.get("citation_results") or result.get("citations") or []
-    if not citations:
-        st.write("No citations.")
-    else:
+    with right_col:
+        st.subheader("Source Sections")
+        citations = result.get("citation_results") or result.get("citations") or []
+        quotes_by_cid: dict[str, list[str]] = {}
         for c in citations:
-            valid = bool(c.get("valid", False))
-            tag = "VALID" if valid else "INVALID"
-            act = c.get("act", "")
-            sec = c.get("section", "")
-            quote = c.get("quote", "")
-            st.markdown(f"- **[{tag}]** `{act}, {sec}` — \"{quote}\"")
+            if not c.get("valid", False):
+                continue
+            cid = format_citation_id(normalize_act_label(str(c.get("act", ""))), str(c.get("section", "")).strip())
+            quotes_by_cid.setdefault(cid, []).append(str(c.get("quote", "")))
+
+        if quotes_by_cid:
+            for cid, qlist in quotes_by_cid.items():
+                sec_obj = sections_map.get(cid)
+                with st.expander(f"{cid}", expanded=True):
+                    if sec_obj:
+                        _render_section_body(sec_obj, qlist)
+                    else:
+                        st.caption("Section text not found in sections.json.")
+        elif r_kind not in ("UNVERIFIED", "NO_ANSWER"):
+            st.write("No valid cited sections to display.")
+
+        retrieved_ids = _get_retrieved_ids(result)
+        if r_kind in ("UNVERIFIED", "NO_ANSWER"):
+            st.markdown("**Retrieved source sections (for manual review)**")
+            if not retrieved_ids:
+                st.write("No retrieved sections recorded.")
+            for rid in retrieved_ids:
+                sec_obj = sections_map.get(rid)
+                with st.expander(rid, expanded=False):
+                    if sec_obj:
+                        _render_section_body(sec_obj, [])
+                    else:
+                        st.caption("Section text not found in sections.json.")
+
+    # Related provisions panel: retrieved but not cited
+    uncited = retrieved_not_cited(retrieved_ids, citations)
+    if uncited:
+        st.divider()
+        st.subheader("Retrieved but not cited by the answer (not verified)")
+        for rid in uncited:
+            sec_obj = sections_map.get(rid)
+            title = sec_obj.get("section_title", "") if sec_obj else ""
+            header = f"{rid} — {title}" if title else rid
+            with st.expander(header, expanded=False):
+                if sec_obj:
+                    _render_section_body(sec_obj, [])
+                else:
+                    st.caption("Section text not found in sections.json.")
 
 
 def main() -> None:
@@ -102,6 +203,7 @@ def main() -> None:
 
     provider, model = _get_provider_and_model()
     saved_records = load_saved_results(DEFAULT_SAVED_RESULTS_PATH)
+    sections_map = get_sections_map()
 
     with st.sidebar:
         st.header("Configuration")
@@ -147,9 +249,9 @@ def main() -> None:
             client = LLMClient(provider=provider, model=model)
             with st.spinner("Generating cited answer..."):
                 res = generate_answer(query.strip(), searcher=searcher, client=client, k=8)
-            _render_result(res, is_saved=False)
+            _render_result(res, sections_map, is_saved=False)
     elif selected_record is not None:
-        _render_result(selected_record, is_saved=True)
+        _render_result(selected_record, sections_map, is_saved=True)
 
 
 if __name__ == "__main__":

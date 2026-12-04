@@ -11,7 +11,7 @@ Every claim is backed by an exact section citation and quoted text from the sour
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
 ## Current Status
-- **Day 4 (Run A — UI skeleton):** Streamlit UI skeleton (`src/app/streamlit_app.py`) and unit-tested UI helpers (`src/app/ui_helpers.py`) added on top of Day 3 (`51/51` fast `pytest` + `4` UI helper tests).
+- **Day 4 (Run B — UI panels & refusal handling):** Streamlit UI (`src/app/streamlit_app.py`) with side-by-side source sections (quote highlighting, HTML escaping, omitted flagging, Schedule tables), `"Retrieved but not cited by the answer (not verified)"` panel, and calm `refusal_kind` handling (`60/60` fast `pytest` checks).
 
 ## Daily Reports
 - [DAY1_REPORT.md](DAY1_REPORT.md) — Day 1 scaffold, PDF ingestion, schedule table extraction, verification, and test results.

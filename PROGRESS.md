@@ -1,15 +1,15 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 4 Run A (Streamlit UI skeleton & helpers), Run B/C not started
-- **Last code commit:** `49dae4d` (2026-12-03 15:52:59 +0530) -> Day 4 Run A on `src/app/`
+- **Status:** Day 4 Run B (source panel, related provisions, refusal handling), Run C not started
+- **Last code commit:** `49dae4d` (2026-12-03 15:52:59 +0530) -> Day 4 Run B on `src/app/`
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
   - Day 3 (Run K/K2): Run I->J label diff (`A1`), `A3` audit (`3/51`), `A2` blocked by `429` -> `DAY3_REPORT.md`
-  - Day 4 (Run A): `src/app/ui_helpers.py`, `src/app/streamlit_app.py` (skeleton + saved-battery viewer), `tests/test_ui_helpers.py`
+  - Day 4 (Run A–B): `src/app/ui_helpers.py`, `src/app/streamlit_app.py` (source highlighting, Schedule tables, related provisions, refusal handling), `tests/test_ui_helpers.py`
 - **Key numbers:**
-  - Tests: `55 passed, 2 deselected in 1.19s` (fast `pytest -v`), `53 passed in 20.19s` (Day 3 full)
+  - Tests: `60 passed, 2 deselected in 1.30s` (fast `pytest -v`), `53 passed in 20.19s` (Day 3 full)
   - Run J Battery (`75` runs = `25` x `3` seeds, commit `49dae4d`, `1` rerun on `B3` seed `1`): `51 VERIFIED`, `24 REFUSAL`, `0 UNVERIFIED`; `10` flags (`LOW_QUOTE_OVERLAP`: `6`, `REFUSAL_ON_ANSWERABLE`: `3`, `UNQUOTED_NUM`: `1`)
   - Model-cited gold coverage (`must_cite=32`): R1=`81.2%`, R2=`84.4%`, R3=`81.2%`, `>=2/3` runs=`26/32` (`81.2%`)
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
@@ -21,13 +21,13 @@
   - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm [--show-answers] [--extra] [--timing] [--repeat N] [--no-cache]`
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
 - **Open issues:** `Q4` seed 0 false refusal; `B7` `2/3 REFUSAL`; `UNQUOTED_NUM` misses `Q2` s2 (`Q2`, `B10`, `B12` number-outside-quote gap); `Q1`/`B12` partial gold coverage (surface in Day 4 `"Related provisions"` panel)
-- **Next action:** Day 4 Run B (side-by-side source sections, quote highlighting, and related provisions panel)
+- **Next action:** Day 4 Run C (final polish, smoke verification, and `DAY4_REPORT.md`)
 
 ## Current status
-- Day: 4 Run A (Streamlit UI skeleton & helpers), Run B/C not started
-- Last updated: 2026-12-04 10:45 IST
-- Overall: Day 4 Run A complete (`src/app/ui_helpers.py`, `src/app/streamlit_app.py`, `tests/test_ui_helpers.py`, `README.md`)
-- Next action: Day 4 Run B (source sections, quote highlighting, related provisions panel)
+- Day: 4 Run B (source panel, related provisions, refusal handling), Run C not started
+- Last updated: 2026-12-04 11:00 IST
+- Overall: Day 4 Run B complete (`60/60` fast `pytest`; side-by-side source highlighting, Schedule tables, related provisions, and 5-way refusal handling)
+- Next action: Day 4 Run C (final polish and `DAY4_REPORT.md`)
 
 ## Day tracker
 | Day | Date | Goal | Status |
@@ -85,6 +85,7 @@
 | 2026-12-04 00:20 IST | Day 3 Run K: diffed Run I vs Run J labels (A1), ran A3 unquoted number/duration audit (3/51 sentences: Q2, B10, B12), recorded A2 429 quota block, corrected BATTERY_REPORT_2.md 1b header & rerun note, updated DAY3_REPORT.md Known limitations & PROGRESS.md status/open issues | BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-04 10:16 IST | Day 3 Run K2: ran A2 measurement (Batch 1 & Batch 2 hit 429 RESOURCE_EXHAUSTED on first run; 4 API calls made, 2 LLM_ERRORs), clarified LLM_ERROR logs in BATTERY_REPORT_2.md (Run J B3 s1 rerun vs Run I Q11 s2 503), updated DAY3_REPORT.md (A2/Q4/A3 wording) and PROGRESS.md | BATTERY_REPORT_2.md, DAY3_REPORT.md, PROGRESS.md | Done |
 | 2026-12-04 10:45 IST | Day 4 Run A: built pure UI helpers (src/app/ui_helpers.py), Streamlit UI skeleton with disclaimer, read-only sidebar & saved-battery viewer (src/app/streamlit_app.py), 4 fast unit tests (tests/test_ui_helpers.py), updated README.md & PROGRESS.md | src/app/ui_helpers.py, src/app/streamlit_app.py, tests/test_ui_helpers.py, README.md, PROGRESS.md | Done |
+| 2026-12-04 11:00 IST | Day 4 Run B: added build_highlight_segments, render_highlighted_html, retrieved_not_cited, refusal_kind, extract_limitation_citations, load_sections_map (ui_helpers.py); added side-by-side source panel with HTML-escaped quote highlighting, omitted flag, Schedule tables, related provisions panel & 5-way refusal handling (streamlit_app.py); added 5 tests (60/60 fast pytest); updated README.md & PROGRESS.md | src/app/ui_helpers.py, src/app/streamlit_app.py, tests/test_ui_helpers.py, README.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
