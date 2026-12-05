@@ -33,9 +33,22 @@ Build the Streamlit web UI over the verified Day 1–3 pipeline: side-by-side ci
 
 ## 4. What Was NOT Verified on Day 4
 - **No live-LLM UI run:** Zero live LLM calls were made during Day 4 (Gemini free-tier quota was exhausted in Run K/K2); the live `Ask` button path with a real provider was not executed end-to-end in the UI.
-- **No manual browser check:** The UI was verified via `streamlit.testing.v1.AppTest` and pure-helper unit tests, not by a human clicking through a live browser session.
+- **No manual browser check:** The UI was verified via `streamlit.testing.v1.AppTest`, subprocess launch, and pure-helper unit tests, not by a human clicking through a live browser session.
+- A manual browser check and a live-LLM UI run are NOT part of this report unless the user confirms them.
 
-## 5. How to Run It
+## 5. Verification Status (Run E)
+All checks in this session ran with `LLM_PROVIDER=mock` (zero live LLM calls).
+- **Re-run in this session:**
+  - `pytest` (bare, after adding `pythonpath = .` to `pytest.ini`): `64 passed, 2 deselected in 6.23s`.
+  - `.venv\Scripts\python.exe -m pytest`: `64 passed, 2 deselected in 5.41s`.
+  - Step 2 launch-bug proof (`test_streamlit_app_launch_from_outside_cwd` via `python` from `tmp_path`): **FAILED** with `ModuleNotFoundError: No module named 'src'` when the `sys.path` bootstrap was temporarily commented out, then **PASSED** (`1 passed in 1.35s`) after `git checkout -- src/app/streamlit_app.py`.
+  - Headless `streamlit run src/app/streamlit_app.py --server.headless true` from outside the repo (`AppData\Local\Temp`): started and listening on `localhost:8501` (`Uvicorn server started`), stopped after 10 seconds.
+  - `python -m scripts.security_scan`: `SECURITY SCAN: PASS` (54 tracked files, 34 cache files, 0 findings).
+- **Quoted from earlier Day 4 runs (not re-run separately in Run E):**
+  - `python -c "import src.app.streamlit_app; print('import ok')"` (Run C/D).
+  - Run C `48.48s` cold `.pyc` timing note.
+
+## 6. How to Run It
 ```powershell
 streamlit run src/app/streamlit_app.py
 ```

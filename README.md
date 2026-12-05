@@ -91,6 +91,7 @@ python -m scripts.security_scan
 ```bash
 streamlit run src/app/streamlit_app.py
 ```
+- The first time `streamlit run` is used, Streamlit may ask for an email address; press Enter to skip.
 - **Demo answers (no API key required):** The sidebar **Demo answers (saved, not live)** dropdown loads `9` saved battery results from `data/demo/demo_results.json` (marked with a `SAVED RESULT, NOT LIVE` banner) so you can inspect verified answers, refusals, source highlighting, and Schedule tables without calling an LLM.
 - With `LLM_PROVIDER=mock`, clicking **Ask** displays `"Mock provider: no live answer"`. Configure a live provider in `.env` for live queries.
 
@@ -103,8 +104,10 @@ streamlit run src/app/streamlit_app.py
 - **Model-cited coverage incomplete on `Q1` and `B12` by design (`50%–75%`):** Uncited retrieved provisions are surfaced in the UI `"Retrieved but not cited by the answer (not verified)"` panel.
 
 ### 7. Run Tests & Evaluation
-Fast suite (default, skips slow PDF/model tests):
+Fast suite (default, skips slow PDF/model tests; takes about 30 seconds because of the Streamlit tests — both `pytest` and `python -m pytest` work):
 ```bash
+pytest -v
+# or
 python -m pytest -v
 ```
 Full suite (includes `@pytest.mark.slow` tests):
