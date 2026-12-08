@@ -11,7 +11,7 @@ Every claim is backed by an exact section citation and quoted text from the sour
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
 ## Current Status
-- **Day 4 (Runs A–D Complete):** Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`) with `sys.path` launch bootstrap, side-by-side source highlighting, `OMITTED` status flagging, Schedule tables, `"Retrieved but not cited by the answer (not verified)"` panel, 5-way refusal handling, `"Not legal advice"` disclaimer, committed saved demo answers (`data/demo/demo_results.json`), `64/64` fast `pytest` (including `AppTest` & outside-CWD launch test), and `SECURITY SCAN: PASS`.
+- **Day 5 (Run F — Metrics & Cleanup):** Added `scripts/metrics.py` (zero-LLM evaluation from saved Run J battery `data/eval/battery_results_run_j.json` + local retrieval), generated [METRICS.md](METRICS.md), cleaned 10 unused `stub.search` lambdas in `tests/test_llm_and_validator.py`, added `tests/test_metrics.py` (`65 passed, 2 deselected in 35.11s`), and updated `README.md` with the metrics table.
 
 ## Daily Reports
 - [DAY1_REPORT.md](DAY1_REPORT.md) — Day 1 scaffold, PDF ingestion, schedule table extraction, verification, and test results.
@@ -104,7 +104,7 @@ streamlit run src/app/streamlit_app.py
 - **Model-cited coverage incomplete on `Q1` and `B12` by design (`50%–75%`):** Uncited retrieved provisions are surfaced in the UI `"Retrieved but not cited by the answer (not verified)"` panel.
 
 ### 7. Run Tests & Evaluation
-Fast suite (default, skips slow PDF/model tests; takes about 30 seconds because of the Streamlit tests — both `pytest` and `python -m pytest` work):
+Fast suite (default, skips slow PDF/model tests; measured at `35.11s` for `65 passed, 2 deselected` because of the Streamlit `AppTest` and subprocess launch tests — both `pytest` and `python -m pytest` work):
 ```bash
 pytest -v
 # or
@@ -114,7 +114,26 @@ Full suite (includes `@pytest.mark.slow` tests):
 ```bash
 python -m pytest -m "slow or not slow" -v
 ```
-Retrieval evaluation:
+Retrieval & Day 5 metrics evaluation (zero LLM calls):
 ```bash
 python -m src.retrieval.evaluate_retrieval
+python -m scripts.metrics
 ```
+
+## Metrics
+See [METRICS.md](METRICS.md) for exact definitions. Note: the `25` battery questions were used while tuning prompts across Runs G–J (a **development set, not held-out**), and citation validity is high partly because the automated validator enforces it.
+
+| Benchmark | In-Scope n | hit@1 | hit@3 | hit@5 | recall@5 | MRR | OOS |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Section-title (`tests/retrieval_cases.json`) | 10 | 100.0% | 100.0% | 100.0% | 95.0% | 1.0000 | 2/2 |
+| Paraphrase (`tests/paraphrase_queries.json`) | 12 | 33.3% | 66.7% | 91.7% | 48.5% | 0.4944 | n/a |
+
+| Metric (Saved Run J Battery, 75 runs) | Value | Detail |
+|---|---|---|
+| Citation validity | 100.0% | 121/121 valid citations |
+| Runs with >= 1 flag | 13.3% | 10/75 runs flagged |
+| Behavior accuracy (`answer` / `caveat` / `refuse`) | 96.7% / 100.0% / 100.0% | 29/30 / 24/24 / 21/21 runs |
+| Behavior accuracy (overall) | 98.7% | 74/75 runs |
+| Gold coverage (`must_cite`, Run 1/2/3) | 81.2% / 84.4% / 81.2% | 26/32 / 27/32 / 26/32 |
+| Gold coverage (`>=2/3` runs) | 81.2% | 26/32 gold sections |
+| Seed label agreement (`3/3`) | 92.0% | 23/25 questions |

@@ -157,13 +157,6 @@ def test_hard_tier_makes_no_llm_call(tmp_path: Path):
     _, secs = _sections_map()
     stub = _make_stub_searcher(secs)
     stub._related_sections = lambda results, max_related=3: []
-    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
-        "query": q,
-        "results": [
-            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
-            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
-        ],
-    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "HARD",
@@ -186,13 +179,6 @@ def test_invalid_answer_retries_once_then_unverified_refusal(tmp_path: Path):
     s43a = sec_map[make_parent_key(IT_ACT, "43A")]
     stub = _make_stub_searcher(secs)
     stub._related_sections = lambda results, max_related=3: []
-    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
-        "query": q,
-        "results": [
-            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
-            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
-        ],
-    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -226,13 +212,6 @@ def test_rewrite_failure_falls_back(tmp_path: Path):
     s8 = sec_map[make_parent_key(DPDP_ACT, "8")]
     stub = _make_stub_searcher(secs)
     stub._related_sections = lambda results, max_related=3: []
-    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
-        "query": q,
-        "results": [
-            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
-            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
-        ],
-    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -341,13 +320,6 @@ def test_llm_error_label_and_no_retry_validate(tmp_path: Path):
     s43a = sec_map[make_parent_key(IT_ACT, "43A")]
     stub = _make_stub_searcher(secs)
     stub._related_sections = lambda results, max_related=3: []
-    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
-        "query": q,
-        "results": [
-            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
-            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
-        ],
-    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -442,13 +414,6 @@ def test_attempt_history_recorded_on_retry(tmp_path: Path):
     quote_43a = _eight_word_verbatim(s43a["text"])
     stub = _make_stub_searcher(secs)
     stub._related_sections = lambda results, max_related=3: []
-    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
-        "query": q,
-        "results": [
-            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
-            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
-        ],
-    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -533,13 +498,6 @@ def test_robust_json_parsing_fenced_and_prose(tmp_path: Path):
     quote_43a = _eight_word_verbatim(s43a["text"])
     stub = _make_stub_searcher(secs)
     stub._related_sections = lambda results, max_related=3: []
-    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
-        "query": q,
-        "results": [
-            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
-            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
-        ],
-    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -573,13 +531,6 @@ def test_unparseable_json_retries_and_unverified(tmp_path: Path):
     quote_43a = _eight_word_verbatim(s43a["text"])
     stub = _make_stub_searcher(secs)
     stub._related_sections = lambda results, max_related=3: []
-    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
-        "query": q,
-        "results": [
-            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
-            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
-        ],
-    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -633,13 +584,6 @@ def test_rate_limit_429_backoff_not_validation_retry(tmp_path: Path, monkeypatch
     quote_43a = _eight_word_verbatim(s43a["text"])
     stub = _make_stub_searcher(secs)
     stub._related_sections = lambda results, max_related=3: []
-    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
-        "query": q,
-        "results": [
-            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
-            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
-        ],
-    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -760,13 +704,6 @@ def test_prompt_and_display_run_h_mock(tmp_path: Path):
     q43a = _eight_word_verbatim(s43a["text"])
     stub = _make_stub_searcher(secs)
     stub._related_sections = lambda results, max_related=3: []
-    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
-        "query": q,
-        "results": [
-            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
-            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
-        ],
-    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",
@@ -815,13 +752,6 @@ def test_retry_feedback_nearest_span_child_case(tmp_path: Path):
 
     stub = _make_stub_searcher(secs)
     stub._related_sections = lambda results, max_related=3: []
-    stub.search = lambda q, top_k=8, act=None, include_omitted=False: {
-        "query": q,
-        "results": [
-            {**s43a, "match_type": "hybrid", "score": 1.0, "vector_similarity": 1.0},
-            {**s8, "match_type": "hybrid", "score": 0.9, "vector_similarity": 0.9},
-        ],
-    }
     stub.get_context = lambda q, k=8: {
         "query": q,
         "low_confidence_tier": "OK",

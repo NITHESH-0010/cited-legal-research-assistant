@@ -1,15 +1,16 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 4 Complete (Runs A–E), Day 5 not started
-- **Last code commit:** `49dae4d` (2026-12-03 15:52:59 +0530) -> Day 4 UI on `src/app/` (latest docs/config commit: `3f6fa26`)
+- **Status:** Day 5 Run F (metrics, test cleanup, README), zero live LLM calls
+- **Last code commit:** `cbe7d9c` (2026-12-05 10:22:00 +0530) -> Day 4 Run E; Day 5 Run F adds `scripts/metrics.py` & `data/eval/`
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
   - Day 3 (Run K/K2): Run I->J label diff (`A1`), `A3` audit (`3/51`), `A2` blocked by `429` -> `DAY3_REPORT.md`
-  - Day 4 (Runs A–E): Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`, `sys.path` launch fix), saved demo (`data/demo/demo_results.json` w/ `Q5 s1`), `AppTest` + launch tests, `pytest.ini` `pythonpath = .` -> `DAY4_REPORT.md`
+  - Day 4 (Runs A–E): Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`, `sys.path` launch fix), saved demo (`data/demo/demo_results.json`), `AppTest` + launch tests -> `DAY4_REPORT.md`
+  - Day 5 (Run F): `data/eval/battery_results_run_j.json`, `scripts/metrics.py`, `METRICS.md`, `tests/test_metrics.py`, `tests/test_llm_and_validator.py` stub cleanup
 - **Key numbers:**
-  - Tests: `64 passed, 2 deselected in 5.41s` (`.venv\Scripts\python.exe -m pytest`, `LLM_PROVIDER=mock`; `6.23s` bare `pytest`), `53 passed in 20.19s` (Day 3 full)
+  - Tests: `65 passed, 2 deselected in 35.11s` (`python -m pytest -q`, `LLM_PROVIDER=mock`), `53 passed in 20.19s` (Day 3 full)
   - Run J Battery (`75` runs = `25` x `3` seeds, commit `49dae4d`, `1` rerun on `B3` seed `1`): `51 VERIFIED`, `24 REFUSAL`, `0 UNVERIFIED`; `10` flags (`LOW_QUOTE_OVERLAP`: `6`, `REFUSAL_ON_ANSWERABLE`: `3`, `UNQUOTED_NUM`: `1`)
   - Model-cited gold coverage (`must_cite=32`): R1=`81.2%`, R2=`84.4%`, R3=`81.2%`, `>=2/3` runs=`26/32` (`81.2%`)
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
@@ -22,13 +23,13 @@
   - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
 - **Open issues:** `Q4` seed 0 false refusal; `B7` `2/3 REFUSAL`; `UNQUOTED_NUM` misses `Q2` s2 (`Q2`, `B10`, `B12` number-outside-quote gap); `Q1`/`B12` partial gold coverage (surface in Day 4 `"Related provisions"` panel)
 - **Assessor requirements:** See [CEHPOINT_REQUIREMENTS.md](CEHPOINT_REQUIREMENTS.md) (clean-machine install, full review, daily portal reports, Day 5 link)
-- **Next action:** Day 5 evaluation set (25+ questions), metrics table in README, and fixes from failures
+- **Next action:** Day 5 remaining polish / final submission
 
 ## Current status
-- Day: 4 Complete (Runs A–E), Day 5 not started
-- Last updated: 2026-12-05 10:22 IST
-- Overall: Day 4 complete (`64/64` fast `pytest` with `pythonpath = .`, headless `streamlit run` from outside repo verified, `SECURITY SCAN: PASS`, `DAY4_REPORT.md`)
-- Next action: Day 5 evaluation set (25+ questions), metrics, and fixes
+- Day: 5 Run F (metrics, test cleanup, README)
+- Last updated: 2026-12-08 13:20 IST
+- Overall: Day 5 Run F complete (`65 passed, 2 deselected in 35.11s`, `METRICS.md` generated from `data/eval/battery_results_run_j.json` + local retrieval, `SECURITY SCAN: PASS`)
+- Next action: Day 5 remaining polish / final submission
 
 ## Day tracker
 | Day | Date | Goal | Status |
@@ -37,7 +38,7 @@
 | 2 | Thu 3 Dec | Hybrid retrieval | Complete |
 | 3 | Fri 4 Dec | Generation + citation validator | Complete |
 | 4 | Sat 5 Dec | UI + refusals | Complete |
-| 5 | Sun 6 Dec | Evaluation + fixes | Not started |
+| 5 | Sun 6 Dec | Evaluation + fixes | Run F complete |
 | Buffer | 7-8 Dec | Polish + final push | Not started |
 
 ## Task checklist
@@ -91,6 +92,7 @@
 | 2026-12-04 11:10 IST | Day 4 Run C: created data/demo/demo_results.json (9 Run J records), updated .gitignore to track data/demo/, wired live error handling/500-char limit/disabled Ask/SAVED RESULT banner in streamlit_app.py, added demo schema + AppTest tests (62/62 fast pytest), security_scan PASS, created DAY4_REPORT.md, updated README.md & PROGRESS.md | .gitignore, data/demo/demo_results.json, src/app/streamlit_app.py, tests/test_ui_helpers.py, DAY4_REPORT.md, README.md, PROGRESS.md | Done |
 | 2026-12-04 17:40 IST | Day 4 Run D: added sys.path repo-root bootstrap + >500-char guard in streamlit_app.py, verified headless streamlit run, added outside-CWD launch test & stubbed AppTest live-path tests (64/64 fast pytest in 5.92s), replaced Q5 s0 with Q5 s1 in demo_results.json, updated DAY4_REPORT.md, README.md & PROGRESS.md | src/app/streamlit_app.py, tests/test_ui_helpers.py, data/demo/demo_results.json, DAY4_REPORT.md, README.md, PROGRESS.md | Done |
 | 2026-12-05 10:22 IST | Day 4 Run E: added `pythonpath = .` to pytest.ini (both `pytest` and `python -m pytest` pass 64/64), proved launch test fails with ModuleNotFoundError without sys.path bootstrap and passes after restore, updated README.md (30s note, email skip, pytest commands) & DAY4_REPORT.md (Run E verification status) | pytest.ini, README.md, DAY4_REPORT.md, PROGRESS.md | Done |
+| 2026-12-08 13:20 IST | Day 5 Run F: copied Run J battery to data/eval/battery_results_run_j.json & tracked data/eval/ in .gitignore, added scripts/metrics.py & METRICS.md (zero LLM calls), removed 10 undefined stub.search lambdas in test_llm_and_validator.py, added tests/test_metrics.py (65/65 fast pytest in 35.11s), updated README.md & PROGRESS.md | .gitignore, data/eval/battery_results_run_j.json, scripts/metrics.py, METRICS.md, tests/test_metrics.py, tests/test_llm_and_validator.py, README.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
