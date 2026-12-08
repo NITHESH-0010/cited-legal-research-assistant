@@ -1,16 +1,16 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 5 Run F (metrics, test cleanup, README), zero live LLM calls
-- **Last code commit:** `cbe7d9c` (2026-12-05 10:22:00 +0530) -> Day 4 Run E; Day 5 Run F adds `scripts/metrics.py` & `data/eval/`
+- **Status:** Day 5 Run G (metrics corrections), zero live LLM calls
+- **Last code commit:** `cbe7d9c` (2026-12-05 10:22:00 +0530) -> Day 4 Run E; Day 5 Run F (`6507f2b`) + Run G (`scripts/metrics.py`, `METRICS.md`)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
   - Day 3 (Run K/K2): Run I->J label diff (`A1`), `A3` audit (`3/51`), `A2` blocked by `429` -> `DAY3_REPORT.md`
   - Day 4 (Runs A–E): Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`, `sys.path` launch fix), saved demo (`data/demo/demo_results.json`), `AppTest` + launch tests -> `DAY4_REPORT.md`
-  - Day 5 (Run F): `data/eval/battery_results_run_j.json`, `scripts/metrics.py`, `METRICS.md`, `tests/test_metrics.py`, `tests/test_llm_and_validator.py` stub cleanup
+  - Day 5 (Runs F–G): `data/eval/battery_results_run_j.json`, `scripts/metrics.py`, `METRICS.md` (MRR bucketed vs true, strict behavior, first-attempt validity, deterministic/model refusals), `tests/test_metrics.py`, stub cleanup
 - **Key numbers:**
-  - Tests: `65 passed, 2 deselected in 35.11s` (`python -m pytest -q`, `LLM_PROVIDER=mock`), `53 passed in 20.19s` (Day 3 full)
+  - Tests: `65 passed, 2 deselected` (`7.42s` / `7.76s` warm, `35.11s` first run, `LLM_PROVIDER=mock`), `53 passed in 20.19s` (Day 3 full)
   - Run J Battery (`75` runs = `25` x `3` seeds, commit `49dae4d`, `1` rerun on `B3` seed `1`): `51 VERIFIED`, `24 REFUSAL`, `0 UNVERIFIED`; `10` flags (`LOW_QUOTE_OVERLAP`: `6`, `REFUSAL_ON_ANSWERABLE`: `3`, `UNQUOTED_NUM`: `1`)
   - Model-cited gold coverage (`must_cite=32`): R1=`81.2%`, R2=`84.4%`, R3=`81.2%`, `>=2/3` runs=`26/32` (`81.2%`)
   - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
@@ -26,9 +26,9 @@
 - **Next action:** Day 5 remaining polish / final submission
 
 ## Current status
-- Day: 5 Run F (metrics, test cleanup, README)
-- Last updated: 2026-12-08 13:20 IST
-- Overall: Day 5 Run F complete (`65 passed, 2 deselected in 35.11s`, `METRICS.md` generated from `data/eval/battery_results_run_j.json` + local retrieval, `SECURITY SCAN: PASS`)
+- Day: 5 Run G (metrics corrections)
+- Last updated: 2026-12-08 13:28 IST
+- Overall: Day 5 Run G complete (`65 passed, 2 deselected` in `7.42s`/`7.76s` warm; `METRICS.md` & `README.md` updated with MRR reconciliation, strict behavior, first-attempt validity, and refusal split; `SECURITY SCAN: PASS`)
 - Next action: Day 5 remaining polish / final submission
 
 ## Day tracker
@@ -38,7 +38,7 @@
 | 2 | Thu 3 Dec | Hybrid retrieval | Complete |
 | 3 | Fri 4 Dec | Generation + citation validator | Complete |
 | 4 | Sat 5 Dec | UI + refusals | Complete |
-| 5 | Sun 6 Dec | Evaluation + fixes | Run F complete |
+| 5 | Sun 6 Dec | Evaluation + fixes | Run G complete |
 | Buffer | 7-8 Dec | Polish + final push | Not started |
 
 ## Task checklist
@@ -93,6 +93,7 @@
 | 2026-12-04 17:40 IST | Day 4 Run D: added sys.path repo-root bootstrap + >500-char guard in streamlit_app.py, verified headless streamlit run, added outside-CWD launch test & stubbed AppTest live-path tests (64/64 fast pytest in 5.92s), replaced Q5 s0 with Q5 s1 in demo_results.json, updated DAY4_REPORT.md, README.md & PROGRESS.md | src/app/streamlit_app.py, tests/test_ui_helpers.py, data/demo/demo_results.json, DAY4_REPORT.md, README.md, PROGRESS.md | Done |
 | 2026-12-05 10:22 IST | Day 4 Run E: added `pythonpath = .` to pytest.ini (both `pytest` and `python -m pytest` pass 64/64), proved launch test fails with ModuleNotFoundError without sys.path bootstrap and passes after restore, updated README.md (30s note, email skip, pytest commands) & DAY4_REPORT.md (Run E verification status) | pytest.ini, README.md, DAY4_REPORT.md, PROGRESS.md | Done |
 | 2026-12-08 13:20 IST | Day 5 Run F: copied Run J battery to data/eval/battery_results_run_j.json & tracked data/eval/ in .gitignore, added scripts/metrics.py & METRICS.md (zero LLM calls), removed 10 undefined stub.search lambdas in test_llm_and_validator.py, added tests/test_metrics.py (65/65 fast pytest in 35.11s), updated README.md & PROGRESS.md | .gitignore, data/eval/battery_results_run_j.json, scripts/metrics.py, METRICS.md, tests/test_metrics.py, tests/test_llm_and_validator.py, README.md, PROGRESS.md | Done |
+| 2026-12-08 13:28 IST | Day 5 Run G: reconciled paraphrase MRR (0.4944 bucketed 1/3/5 vs 0.5167 true rank), added strict behavior accuracy (96.0%, 3/54 refusal on answerable), first-attempt validity (88.2%, 45/51) & retry rate (11.8%), deterministic vs model refusal split (9 vs 15), 49dae4d code-state note (no changes), warm/cold pytest timings (7.42s/7.76s warm, 35.11s first run), updated METRICS.md, tests/test_metrics.py, README.md & PROGRESS.md | scripts/metrics.py, METRICS.md, tests/test_metrics.py, README.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |

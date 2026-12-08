@@ -11,7 +11,7 @@ Every claim is backed by an exact section citation and quoted text from the sour
 > **Disclaimer:** This tool is for informational and research purposes only and does **not** constitute legal advice.
 
 ## Current Status
-- **Day 5 (Run F — Metrics & Cleanup):** Added `scripts/metrics.py` (zero-LLM evaluation from saved Run J battery `data/eval/battery_results_run_j.json` + local retrieval), generated [METRICS.md](METRICS.md), cleaned 10 unused `stub.search` lambdas in `tests/test_llm_and_validator.py`, added `tests/test_metrics.py` (`65 passed, 2 deselected in 35.11s`), and updated `README.md` with the metrics table.
+- **Day 5 (Run G — Metrics Corrections):** Reconciled paraphrase MRR (`0.4944` bucketed `1/3/5` vs `0.5167` true rank), added strict behavior accuracy (`96.0%`, `refusal on answerable: 3/54`), first-attempt citation validity (`88.2%`, `45/51`; retry rate `11.8%`), deterministic vs model refusal split (`9` vs `15`), `49dae4d` code-state note (`no changes`), and warm/cold `pytest` timings (`7.42s` / `7.76s` warm, `35.11s` first run).
 
 ## Daily Reports
 - [DAY1_REPORT.md](DAY1_REPORT.md) — Day 1 scaffold, PDF ingestion, schedule table extraction, verification, and test results.
@@ -104,7 +104,7 @@ streamlit run src/app/streamlit_app.py
 - **Model-cited coverage incomplete on `Q1` and `B12` by design (`50%–75%`):** Uncited retrieved provisions are surfaced in the UI `"Retrieved but not cited by the answer (not verified)"` panel.
 
 ### 7. Run Tests & Evaluation
-Fast suite (default, skips slow PDF/model tests; measured at `35.11s` for `65 passed, 2 deselected` because of the Streamlit `AppTest` and subprocess launch tests — both `pytest` and `python -m pytest` work):
+Fast suite (default, skips slow PDF/model tests; `65 passed, 2 deselected` in about `7.5 s` warm — measured `7.42s` / `7.76s` warm, `35.11s` on first run — because of the Streamlit `AppTest` and subprocess launch tests; both `pytest` and `python -m pytest` work):
 ```bash
 pytest -v
 # or
@@ -121,19 +121,21 @@ python -m scripts.metrics
 ```
 
 ## Metrics
-See [METRICS.md](METRICS.md) for exact definitions. Note: the `25` battery questions were used while tuning prompts across Runs G–J (a **development set, not held-out**), and citation validity is high partly because the automated validator enforces it.
+See [METRICS.md](METRICS.md) for exact definitions and `49dae4d` code-state note (`no changes` to `src/llm`, `src/validate`, `src/retrieval`). Note: the `25` battery questions were used while tuning prompts across Runs G–J (a **development set, not held-out**), and citation validity is high partly because the automated validator enforces it.
 
-| Benchmark | In-Scope n | hit@1 | hit@3 | hit@5 | recall@5 | MRR | OOS |
-|---|---:|---:|---:|---:|---:|---:|---|
-| Section-title (`tests/retrieval_cases.json`) | 10 | 100.0% | 100.0% | 100.0% | 95.0% | 1.0000 | 2/2 |
-| Paraphrase (`tests/paraphrase_queries.json`) | 12 | 33.3% | 66.7% | 91.7% | 48.5% | 0.4944 | n/a |
+| Benchmark | In-Scope n | hit@1 | hit@3 | hit@5 | recall@5 | MRR (bucketed 1/3/5) | MRR (true rank) | OOS |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Section-title (`tests/retrieval_cases.json`) | 10 | 100.0% | 100.0% | 100.0% | 95.0% | 1.0000 | 1.0000 | 2/2 |
+| Paraphrase (`tests/paraphrase_queries.json`) | 12 | 33.3% | 66.7% | 91.7% | 48.5% | 0.4944 | 0.5167 | n/a |
 
 | Metric (Saved Run J Battery, 75 runs) | Value | Detail |
 |---|---|---|
-| Citation validity | 100.0% | 121/121 valid citations |
+| Citation validity (after retry) | 100.0% | 121/121 valid citations |
+| First-attempt valid share (`VERIFIED` runs) | 88.2% | 45/51 first-attempt `VERIFIED`; retry rate 11.8% (6/51) |
 | Runs with >= 1 flag | 13.3% | 10/75 runs flagged |
-| Behavior accuracy (`answer` / `caveat` / `refuse`) | 96.7% / 100.0% / 100.0% | 29/30 / 24/24 / 21/21 runs |
-| Behavior accuracy (overall) | 98.7% | 74/75 runs |
+| Behavior accuracy — lenient (`answer` / `caveat` / `refuse`) | 96.7% / 100.0% / 100.0% | Overall lenient: 98.7% (74/75) |
+| Behavior accuracy — strict (`answer` / `caveat` / `refuse`) | 96.7% / 91.7% / 100.0% | Overall strict: 96.0% (72/75); refusal on answerable: 3/54 |
+| Refusals (deterministic vs model) | 9 vs 15 | 9 deterministic (`HARD`), 15 model (`24` total) |
 | Gold coverage (`must_cite`, Run 1/2/3) | 81.2% / 84.4% / 81.2% | 26/32 / 27/32 / 26/32 |
 | Gold coverage (`>=2/3` runs) | 81.2% | 26/32 gold sections |
 | Seed label agreement (`3/3`) | 92.0% | 23/25 questions |
