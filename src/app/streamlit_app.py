@@ -1,9 +1,11 @@
-"""Streamlit UI for the Cited Legal Research Assistant (Day 4 Run D)."""
+"""Streamlit UI for the Cited Legal Research Assistant (v1.0.0)."""
 
 from __future__ import annotations
 
+import json
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -16,11 +18,15 @@ if _REPO_ROOT not in sys.path:
 import streamlit as st
 from dotenv import load_dotenv
 
+from scripts.eval_report import compute_eval_40_report
 from src.app.ui_helpers import (
     REFUSAL_MESSAGES,
     extract_limitation_citations,
+    get_app_status,
     load_saved_results,
     load_sections_map,
+    log_question_event,
+    read_app_version,
     refusal_kind,
     render_highlighted_html,
     retrieved_not_cited,
@@ -33,6 +39,9 @@ from src.validate.citations import format_citation_id, normalize_act_label
 DEMO_RESULTS_PATH = Path("data/demo/demo_results.json")
 FALLBACK_CACHE_PATH = Path("data/cache/battery_results_run_j.json")
 SECTIONS_PATH = Path("data/processed/sections.json")
+EVAL_QUESTIONS_40_PATH = Path("tests/eval_questions_40.json")
+EVAL_RESULTS_40_PATH = Path("data/eval/eval_results_40.json")
+LOG_PATH = Path("logs/app.log")
 
 FRIENDLY_PROVIDER_ERROR = (
     "The AI provider is busy or out of quota. "
@@ -207,14 +216,120 @@ def _render_result(result: dict[str, Any], sections_map: dict[str, dict[str, Any
                     st.caption("Section text not found in sections.json.")
 
 
+def _render_evaluation_tab(provider: str, model: str, key_set: bool) -> None:
+    st.warning("SAVED RESULT, NOT LIVE — loaded from data/eval/eval_results_40.json.")
+
+    if not EVAL_QUESTIONS_40_PATH.exists():
+        st.error("Missing tests/eval_questions_40.json.")
+        return
+
+    questions_40 = json.loads(EVAL_QUESTIONS_40_PATH.read_text(encoding="utf-8"))
+    results_40 = (
+        json.loads(EVAL_RESULTS_40_PATH.read_text(encoding="utf-8"))
+        if EVAL_RESULTS_40_PATH.exists()
+        else []
+    )
+    report = compute_eval_40_report(results_40, questions_40)
+
+    if report["overall"]["not_run"] > 0:
+        st.info(
+            f"Partial evaluation: {report['overall']['executed']}/{report['overall']['total']} "
+            f"executed ({report['overall']['not_run']} NOT RUN)."
+        )
+
+    c1, c2, c3 = st.columns(3)
+    for col, key, title in [
+        (c1, "overall", "Overall (40)"),
+        (c2, "dev25", "dev25 (Run J seed 0)"),
+        (c3, "new15", "new15 (live seed 0)"),
+    ]:
+        s = report[key]
+        with col:
+            st.markdown(f"**{title}**")
+            st.write(f"Executed: `{s['executed']}/{s['total']}` (not run: `{s['not_run']}`)")
+            st.write(f"Citation validity: `{s['citation_validity']*100:.1f}%` ({s['valid_citations']}/{s['total_citations']})")
+            st.write(
+                f"Behavior strict / lenient: `{s['strict_accuracy']*100:.1f}%` / "
+                f"`{s['lenient_accuracy']*100:.1f}%`"
+            )
+            st.write(f"Gold coverage: `{s['gold_coverage']*100:.1f}%` ({s['gold_hits']}/{s['gold_total']})")
+            ref_str = (
+                f"`{s['refusal_accuracy']*100:.1f}%` ({s['refuse_pass']}/{s['refuse_total']})"
+                if s["refusal_accuracy"] is not None
+                else "`n/a`"
+            )
+            st.write(f"Refusal accuracy: {ref_str}")
+
+    if st.button("Re-check retrieval now (no key needed)"):
+        searcher = get_searcher()
+        gold_qs = [q for q in questions_40 if q.get("must_cite")]
+        hits = 0
+        for q in gold_qs:
+            resp = searcher.search(q["question"], top_k=5)
+            got_cids = {format_citation_id(r["act_name"], r["section_number"]) for r in resp["results"][:5]}
+            must_cids = {f"[{m.strip().strip('[]')}]" for m in q["must_cite"]}
+            if got_cids & must_cids:
+                hits += 1
+        pct = (hits / len(gold_qs) * 100) if gold_qs else 0.0
+        st.success(f"Live retrieval hit@5 across {len(gold_qs)} gold-bearing questions: {hits}/{len(gold_qs)} ({pct:.1f}%)")
+
+    if provider != "mock" and key_set:
+        if st.button("Run full live evaluation"):
+            from src.llm.answer import generate_answer
+            from src.llm.client import LLMClient
+
+            searcher = get_searcher()
+            prog = st.progress(0.0)
+            live_rows: list[dict[str, Any]] = []
+            stopped_429 = False
+            for idx, q in enumerate(questions_40):
+                client = LLMClient(provider=provider, model=model, seed=0, max_retries=0)
+                res = generate_answer(q["question"], searcher=searcher, client=client, k=8)
+                is_429 = any(
+                    "429" in str(f).lower() or "resource_exhausted" in str(f).lower()
+                    for att in res.get("attempts", [])
+                    for f in att.get("failures", [])
+                )
+                cits = [
+                    {
+                        "act": c.get("act", ""),
+                        "section": c.get("section", ""),
+                        "quote": c.get("quote", ""),
+                        "valid": bool(c.get("valid", False)),
+                    }
+                    for c in res.get("citation_results", [])
+                ]
+                live_rows.append(
+                    {
+                        **q,
+                        "label": res["verification_status"],
+                        "answerable": res["answerable"],
+                        "limitations": res["limitations"],
+                        "citations": cits,
+                    }
+                )
+                prog.progress((idx + 1) / len(questions_40))
+                if is_429:
+                    stopped_429 = True
+                    break
+            if stopped_429:
+                st.warning(f"PARTIAL (stopped on 429): completed {len(live_rows)}/{len(questions_40)} questions.")
+            live_rep = compute_eval_40_report(live_rows, questions_40)
+            st.dataframe(live_rep["table"], use_container_width=True)
+
+    st.subheader("Per-Question Evaluation Results")
+    st.dataframe(report["table"], use_container_width=True)
+
+
 def main() -> None:
+    version = read_app_version()
     st.set_page_config(
-        page_title="Cited Legal Research Assistant",
+        page_title=f"Cited Legal Research Assistant v{version}",
         layout="wide",
     )
     st.session_state.setdefault("is_running", False)
 
-    st.title("Cited Legal Research Assistant")
+    st.title(f"Cited Legal Research Assistant (v{version})")
     st.caption(
         "Plain-English legal research over the IT Act, 2000 and DPDP Act, 2023 "
         "with verified section citations."
@@ -222,6 +337,7 @@ def main() -> None:
     st.warning("Disclaimer: Not legal advice. For informational and research purposes only.")
 
     provider, model = _get_provider_and_model()
+    app_status = get_app_status(provider=provider, model=model, log_path=LOG_PATH)
     saved_records, dropdown_header = _load_demo_or_cache()
     sections_map = get_sections_map()
 
@@ -229,6 +345,14 @@ def main() -> None:
         st.header("Configuration")
         st.text_input("Provider (read-only)", value=provider, disabled=True)
         st.text_input("Model (read-only)", value=model, disabled=True)
+
+        with st.expander("Status", expanded=False):
+            st.write(f"**Index:** `{app_status['index_status']}`")
+            st.write(f"**Sections:** `{app_status['section_count']}` | **Units:** `{app_status['unit_count']}`")
+            st.write(f"**Provider / Model:** `{provider}` / `{model}`")
+            st.write(f"**API key set:** `{'yes' if app_status['key_set'] else 'no'}`")
+            st.write(f"**App version:** `v{app_status['version']}`")
+            st.write(f"**Log file:** `{app_status['log_path']}`")
 
         st.divider()
         st.header(dropdown_header)
@@ -249,42 +373,69 @@ def main() -> None:
         else:
             st.caption("No saved demo or battery results found.")
 
-    query = st.text_area(
-        "Ask a legal question about the IT Act 2000 or DPDP Act 2023:",
-        value=selected_record["query"] if selected_record else "",
-        max_chars=500,
-        height=90,
-    )
-    ask_clicked = st.button("Ask", type="primary", disabled=st.session_state["is_running"])
+    tab_ask, tab_eval = st.tabs(["Ask & Demo", "Evaluation"])
 
-    if ask_clicked:
-        cleaned_query = query.strip()
-        if not cleaned_query:
-            pass  # Ignore empty input
-        elif len(cleaned_query) > 500:
-            st.error("Question must be 500 characters or fewer.")
-        elif provider == "mock":
-            st.info("Mock provider: no live answer")
-        else:
-            from src.llm.answer import generate_answer
-            from src.llm.client import LLMClient
+    with tab_ask:
+        query = st.text_area(
+            "Ask a legal question about the IT Act 2000 or DPDP Act 2023:",
+            value=selected_record["query"] if selected_record else "",
+            max_chars=500,
+            height=90,
+        )
+        ask_clicked = st.button("Ask", type="primary", disabled=st.session_state["is_running"])
 
-            st.session_state["is_running"] = True
-            try:
-                searcher = get_searcher()
-                client = LLMClient(provider=provider, model=model, max_retries=0)
-                with st.spinner("Generating cited answer..."):
-                    res = generate_answer(cleaned_query, searcher=searcher, client=client, k=8)
-                if res.get("verification_status") == "LLM_ERROR":
+        if ask_clicked:
+            cleaned_query = query.strip()
+            if not cleaned_query:
+                pass  # Ignore empty input
+            elif len(cleaned_query) > 500:
+                st.error("Question must be 500 characters or fewer.")
+            elif provider == "mock":
+                st.info("Mock provider: no live answer")
+            else:
+                from src.llm.answer import generate_answer
+                from src.llm.client import LLMClient
+
+                st.session_state["is_running"] = True
+                t0 = time.perf_counter()
+                try:
+                    searcher = get_searcher()
+                    client = LLMClient(provider=provider, model=model, max_retries=0)
+                    with st.spinner("Generating cited answer..."):
+                        res = generate_answer(cleaned_query, searcher=searcher, client=client, k=8)
+                    elapsed = time.perf_counter() - t0
+                    log_question_event(
+                        LOG_PATH,
+                        query=cleaned_query,
+                        tier=str(res.get("tier", "UNKNOWN")),
+                        label=str(res.get("verification_status", "UNKNOWN")),
+                        retries=int(res.get("retries", 0)),
+                        latency_s=elapsed,
+                        error=str(res.get("limitations", "")) if res.get("verification_status") == "LLM_ERROR" else "",
+                    )
+                    if res.get("verification_status") == "LLM_ERROR":
+                        st.error(FRIENDLY_PROVIDER_ERROR)
+                    else:
+                        _render_result(res, sections_map, is_saved=False)
+                except Exception as exc:
+                    elapsed = time.perf_counter() - t0
+                    log_question_event(
+                        LOG_PATH,
+                        query=cleaned_query,
+                        tier="UNKNOWN",
+                        label="ERROR",
+                        retries=0,
+                        latency_s=elapsed,
+                        error=type(exc).__name__,
+                    )
                     st.error(FRIENDLY_PROVIDER_ERROR)
-                else:
-                    _render_result(res, sections_map, is_saved=False)
-            except Exception:
-                st.error(FRIENDLY_PROVIDER_ERROR)
-            finally:
-                st.session_state["is_running"] = False
-    elif selected_record is not None:
-        _render_result(selected_record, sections_map, is_saved=True)
+                finally:
+                    st.session_state["is_running"] = False
+        elif selected_record is not None:
+            _render_result(selected_record, sections_map, is_saved=True)
+
+    with tab_eval:
+        _render_evaluation_tab(provider, model, app_status["key_set"])
 
 
 if __name__ == "__main__":

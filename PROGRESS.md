@@ -1,8 +1,8 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 5 Complete (Metrics, Delivery Packaging & Clean-Machine Verification), zero live LLM calls
-- **Last verified code commit:** `574543b` (docs-only count fix)
+- **Status:** Day 5 Complete (v1.0.0 hand-in: 40-question eval, Evaluation tab, Status & logging)
+- **Last verified code commit:** `6791ded` (prior docs commit; v1.0.0 adds eval_40, UI tab, Status, VERSION, CHANGELOG)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
@@ -95,6 +95,7 @@
 | 2026-12-09 11:57 IST | Day 5 Step 6 clean-machine verification: built zip via git archive (1,180,890 bytes), verified 0 secrets/forbidden dirs, ran full clean-machine test (pip install 588.78s, build_index 82.41s / 128.4 MB HF cache, fast pytest 64 passed/1 skipped in 11.67s, full pytest 66 passed/1 skipped in 55.63s, headless streamlit OK), marked clean-machine install DONE in CEHPOINT_REQUIREMENTS.md, updated README/SKILL/DAY5_REPORT/PROGRESS | README.md, SKILL.md, CEHPOINT_REQUIREMENTS.md, DAY5_REPORT.md, PROGRESS.md | Done |
 | 2026-12-09 12:12 IST | Day 5 security-scan placeholder fix & zip re-verification: proved 6380682/2d26d4a hits were only LLM_API_KEY=your_key_here, added placeholder allowlist to scripts/security_scan.py + tests/test_security_scan.py (PASS), updated SKILL.md/DAY5_REPORT.md/CEHPOINT_REQUIREMENTS.md/PROGRESS.md, rebuilt & re-verified zip | scripts/security_scan.py, tests/test_security_scan.py, SKILL.md, DAY5_REPORT.md, CEHPOINT_REQUIREMENTS.md, PROGRESS.md | Done |
 | 2026-12-09 12:30 IST | Day 5 docs-only count fix: measured fast (x2) & full pytest in clean_test_2 (65 passed/1 skipped in 34.42s/30.67s; 67 passed/1 skipped in 50.53s) and repo (66 passed in 11.78s/10.97s; 68 passed in 56.56s), synced counts across README.md, SKILL.md, DAY5_REPORT.md & PROGRESS.md, rebuilt & verified zip | README.md, SKILL.md, DAY5_REPORT.md, PROGRESS.md | Done |
+| 2026-12-09 13:35 IST | Day 5 v1.0.0 hand-in: created tests/eval_questions_40.json (25 dev + 15 new), ran N1-N8 live seed 0 (N1-N7 VERIFIED, stopped on 429 at N8; N9-N15 NOT RUN) into eval_results_new15.json & eval_results_40.json, added scripts/eval_report.py, Evaluation tab + sidebar Status + logs/app.log in streamlit_app.py/ui_helpers.py, VERSION (1.0.0), CHANGELOG.md, updated README/SKILL/DAY5_REPORT/PROGRESS & tagged v1.0.0 | .gitignore, VERSION, CHANGELOG.md, tests/eval_questions_40.json, tests/test_eval_questions.py, data/eval/eval_results_new15.json, data/eval/eval_results_40.json, scripts/eval_report.py, src/app/ui_helpers.py, src/app/streamlit_app.py, README.md, SKILL.md, DAY5_REPORT.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |

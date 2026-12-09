@@ -30,6 +30,12 @@ Source: `data/eval/battery_results_run_j.json` (`25` questions x `3` seeds = `75
   - **Unzipped package (`clean_test_2`, reusing `clean_test` venv):** fast `pytest -q` `65 passed, 1 skipped, 2 deselected` (`34.42s` first / `30.67s` second); full `pytest -m "slow or not slow" -q` after `build_index` `67 passed, 1 skipped in 50.53s` (`1` skipped because `data/cache/battery_results.json` is gitignored and absent from the zip).
   - **Full git repo (`.venv`):** fast `pytest -q` `66 passed, 2 deselected` (`11.78s` first / `10.97s` second); full `pytest -m "slow or not slow" -q` `68 passed in 56.56s`.
 
+- **40-question evaluation (`tests/eval_questions_40.json`, `scripts/eval_report.py`):**
+  - Combined `dev25` (Run J seed 0, `25/25`) + `new15` (live seed 0 on `gemini/gemini-3.5-flash-lite`; `N1`–`N7` `VERIFIED`, `N8` hit `429 RESOURCE_EXHAUSTED` and stopped at once, `N9`–`N15` `NOT RUN`).
+  - Overall (`33/40` executed): citation validity `100.0%` (`59/59`), strict/lenient behavior `93.9%` (`31/33`), gold coverage `82.5%` (`33/40`), refusal accuracy `100.0%` (`7/7`).
+  - `new15` (`8/15` executed, `7` `NOT RUN`, `1` `LLM_ERROR`): citation validity `100.0%` (`18/18`), strict/lenient behavior `87.5%` (`7/8`), gold coverage `87.5%` (`7/8`).
+- **Streamlit UI v1.0.0:** Added **Evaluation** tab (`dev25` vs `new15` metrics, per-question table, no-key `hit@5` retrieval re-check, key-gated live eval), sidebar **Status** expander, `VERSION` (`1.0.0`), `CHANGELOG.md`, and `logs/app.log` logging (`logs/` gitignored).
+
 ## 4. What Was NOT Verified
 - **Live LLM through the Streamlit UI:** Zero live LLM calls were made on Day 4–5 (Gemini free-tier quota exhausted in Day 3 Run K/K2; live `Ask` path tested only with `AppTest` stubs).
 - **Manual interactive browser click-through:** Not performed by the agent; verified via `AppTest` and headless `streamlit run`.

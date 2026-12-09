@@ -32,7 +32,7 @@ Tested on **Windows (PowerShell)** with **Python 3.12.0** (macOS/Linux commands 
    ```powershell
    streamlit run src/app/streamlit_app.py
    ```
-   If Streamlit prompts for an email address on first launch, press **Enter** to skip. In the sidebar, open **Demo answers (saved, not live)** to inspect `9` saved answers (`Q1`, `Q3`, `Q5`, `Q6`, `Q7`, `B2`, `B7`, `B8`, `B14`) with highlighted source sections, Schedule tables, and refusal handling—no API key required.
+   If Streamlit prompts for an email address on first launch, press **Enter** to skip. In the sidebar, open **Demo answers (saved, not live)** to inspect `9` saved answers (`Q1`, `Q3`, `Q5`, `Q6`, `Q7`, `B2`, `B7`, `B8`, `B14`) with highlighted source sections, Schedule tables, and refusal handling—no API key required. Use the **Evaluation** tab to inspect `40`-question (`dev25` vs `new15`) results or click **Re-check retrieval now (no key needed)**, and open the sidebar **Status** expander for index/provider/log (`logs/app.log`) health.
 
 ## Full Setup (With Your Own LLM Key)
 
@@ -108,6 +108,8 @@ See [METRICS.md](METRICS.md) for exact definitions and code-state verification (
 - **Number-outside-quote gap (`Q2`, `B10`, `B12`):** `3/51` `VERIFIED` sentences contain numbers/number-words/duration words (`three years`, `five lakh rupees`, `two`, `5`) outside any cited quote.
 - **`UNQUOTED_NUM` misses `Q2` s2:** The existing `UNQUOTED_NUM` flag did not catch the unquoted penalty figure in `Q2` seed 2 (`"three years"`, `"five lakh rupees"`).
 - **Model-cited coverage incomplete on `Q1` and `B12` (`50%–75%`):** Uncited retrieved provisions are surfaced in the UI `"Retrieved but not cited by the answer (not verified)"` panel.
+- **No reviewer-supplied data ingestion:** The parser (`src/ingest/parse_acts.py`) is built specifically for the two bundled PDFs (`IT ACT 21.pdf`, `DPDP ACT 22.pdf`).
+- **No per-matter saving:** Answers are logged in `logs/app.log` and viewable per session, without persistent multi-matter workspaces.
 
 ## Disclaimer
 

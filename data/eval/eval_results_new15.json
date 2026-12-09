@@ -1,0 +1,387 @@
+[
+  {
+    "id": "N1",
+    "question": "Is identity theft an offence under the IT Act?",
+    "expected": "answer",
+    "must_cite": [
+      "IT Act, Sec 66C"
+    ],
+    "source": "new15",
+    "result_label": "live, 2026-12-09, gemini/gemini-3.5-flash-lite",
+    "seed": 0,
+    "label": "VERIFIED",
+    "answerable": true,
+    "tier": "OK",
+    "answer": "Yes, identity theft is an offence under the Information Technology Act, 2000, punishable with imprisonment and fine [IT Act, Sec 66C]. Whoever fraudulently or dishonestly makes use of the electronic signature, password, or any other unique identification feature of another person commits this offence [IT Act, Sec 66C]. The provided text states that the punishment includes imprisonment of either description for a term extending up to three years and liability to a fine extending up to rupees one lakh [IT Act, Sec 66C].",
+    "citations": [
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "66C",
+        "quote": "Whoever, fraudulently or dishonestly make use of the electronic signature, password or any other unique identification feature of any other person, shall be punished",
+        "valid": true
+      }
+    ],
+    "limitations": "The provided text does not contain commencement dates.",
+    "warnings": [
+      "Sentence 1 has low word overlap (<20%) with cited quotes: 'Yes, identity theft is an offence under the Information Technology Act, 2000, pu'",
+      "Sentence 3 has low word overlap (<20%) with cited quotes: 'The provided text states that the punishment includes imprisonment of either des'"
+    ],
+    "retrieved_ids": [
+      "[IT Act, Sec 66C]",
+      "[IT Act, Second Schedule]",
+      "[IT Act, Sec 84C]",
+      "[IT Act, Sec 75]",
+      "[IT Act, Sec 72]",
+      "[IT Act, Sec 66]",
+      "[IT Act, Sec 74]",
+      "[IT Act, Sec 66D]",
+      "[IT Act, Sec 3A]"
+    ],
+    "retries": 0,
+    "seconds": 4.83
+  },
+  {
+    "id": "N2",
+    "question": "What is the punishment for cheating by personation using a computer?",
+    "expected": "answer",
+    "must_cite": [
+      "IT Act, Sec 66D"
+    ],
+    "source": "new15",
+    "result_label": "live, 2026-12-09, gemini/gemini-3.5-flash-lite",
+    "seed": 0,
+    "label": "VERIFIED",
+    "answerable": true,
+    "tier": "OK",
+    "answer": "Whoever cheats by personating by means of any communication device or computer resource shall be punished with imprisonment of either description for a term up to three years and shall also be liable to fine [IT Act, Sec 66D].",
+    "citations": [
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "66D",
+        "quote": "shall be punished with imprisonment of either description for a term which may extend to three years and shall also be liable to fine",
+        "valid": true
+      }
+    ],
+    "limitations": "The provided text does not state a maximum fine amount.",
+    "warnings": [],
+    "retrieved_ids": [
+      "[IT Act, Sec 66D]",
+      "[IT Act, Sec 66B]",
+      "[IT Act, Sec 66F]",
+      "[IT Act, Sec 66C]",
+      "[IT Act, Sec 66E]",
+      "[IT Act, Sec 65]",
+      "[IT Act, Sec 43]",
+      "[IT Act, Sec 67B]",
+      "[IT Act, Sec 70]"
+    ],
+    "retries": 0,
+    "seconds": 2.96
+  },
+  {
+    "id": "N3",
+    "question": "What is the punishment for tampering with computer source documents?",
+    "expected": "answer",
+    "must_cite": [
+      "IT Act, Sec 65"
+    ],
+    "source": "new15",
+    "result_label": "live, 2026-12-09, gemini/gemini-3.5-flash-lite",
+    "seed": 0,
+    "label": "VERIFIED",
+    "answerable": true,
+    "tier": "OK",
+    "answer": "Whoever knowingly or intentionally conceals, destroys or alters or intentionally or knowingly causes another to conceal, destroy, or alter any computer source code used for a computer, computer programme, computer system or computer network, when the computer source code is required to be kept or maintained by law for the time being in force, shall be punishable with imprisonment up to three years, or with fine which may extend up to two lakh rupees, or with both [IT Act, Sec 65].",
+    "citations": [
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "65",
+        "quote": "shall be punishable with imprisonment up to three years, or with fine which may extend up to two lakh rupees, or with both",
+        "valid": true
+      }
+    ],
+    "limitations": "",
+    "warnings": [],
+    "retrieved_ids": [
+      "[IT Act, Sec 65]",
+      "[IT Act, Sec 43]",
+      "[IT Act, Sec 66F]",
+      "[IT Act, Sec 66B]",
+      "[IT Act, Sec 66D]",
+      "[IT Act, Sec 67B]",
+      "[IT Act, Sec 66C]",
+      "[IT Act, Sec 2]",
+      "[IT Act, Sec 66]",
+      "[IT Act, Sec 69B]",
+      "[IT Act, Sec 70]",
+      "[IT Act, First Schedule]"
+    ],
+    "retries": 0,
+    "seconds": 4.14
+  },
+  {
+    "id": "N4",
+    "question": "Is an intermediary liable for content posted by its users?",
+    "expected": "answer",
+    "must_cite": [
+      "IT Act, Sec 79"
+    ],
+    "source": "new15",
+    "result_label": "live, 2026-12-09, gemini/gemini-3.5-flash-lite",
+    "seed": 0,
+    "label": "VERIFIED",
+    "answerable": true,
+    "tier": "OK",
+    "answer": "An intermediary shall not be liable for any third party information, data, or communication link made available or hosted by him [IT Act, Sec 79]. The provisions of sub-section (1) shall apply if the function of the intermediary is limited to providing access to a communication system over which information made available by third parties is transmitted or temporarily stored or hosted [IT Act, Sec 79]. Furthermore, the intermediary must not initiate the transmission, select the receiver of the transmission, and select or modify the information contained in the transmission [IT Act, Sec 79]. The intermediary must also observe due diligence while discharging his duties under this Act and also observe such other guidelines as the Central Government may prescribe in this behalf [IT Act, Sec 79]. However, the provisions of sub-section (1) shall not apply if the intermediary has conspired or abetted or aided or induced, whether by threats or promise or otherwise in the commission of the unlawful act [IT Act, Sec 79]. Additionally, exemption from liability does not apply if upon receiving actual knowledge, or on being notified by the appropriate Government or its agency that any information, data or communication link residing in or connected to a computer resource controlled by the intermediary is being used to commit the unlawful act, the intermediary fails to expeditiously remove or disable access to that material on that resource without vitiating the evidence in any manner [IT Act, Sec 79].",
+    "citations": [
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "79",
+        "quote": "an intermediary shall not be liable for any third party information, data, or communication link made available or hosted by him",
+        "valid": true
+      },
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "79",
+        "quote": "the function of the intermediary is limited to providing access to a communication system over which information made available by third parties is transmitted or temporarily stored or hosted",
+        "valid": true
+      },
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "79",
+        "quote": "the intermediary does not— (i) initiate the transmission, (ii) select the receiver of the transmission, and (iii) select or modify the information contained in the transmission",
+        "valid": true
+      },
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "79",
+        "quote": "the intermediary observes due diligence while discharging his duties under this Act and also observes such other guidelines as the Central Government may prescribe in this behalf",
+        "valid": true
+      },
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "79",
+        "quote": "the intermediary has conspired or abetted or aided or induced, whether by threats or promise or otherwise in the commission of the unlawful act",
+        "valid": true
+      },
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "79",
+        "quote": "upon receiving actual knowledge, or on being notified by the appropriate Government or its agency that any information, data or communication link residing in or connected to a computer resource controlled by the intermediary is being used to commit the unlawful act, the intermediary fails to expeditiously remove or disable access to that material on that resource without vitiating the evidence in any manner",
+        "valid": true
+      }
+    ],
+    "limitations": "The provided text does not state specific timelines for expeditious removal or specific details of government guidelines beyond what is stated in the section.",
+    "warnings": [],
+    "retrieved_ids": [
+      "[IT Act, Sec 79]",
+      "[IT Act, Sec 67C]",
+      "[IT Act, Sec 72A]",
+      "[IT Act, Sec 69B]",
+      "[IT Act, Sec 2]",
+      "[IT Act, Sec 69]",
+      "[IT Act, Sec 43A]",
+      "[IT Act, Sec 85]",
+      "[IT Act, Sec 87]",
+      "[IT Act, First Schedule]",
+      "[DPDP Act, Sec 44]"
+    ],
+    "retries": 0,
+    "seconds": 4.31
+  },
+  {
+    "id": "N5",
+    "question": "When can personal data be processed without consent?",
+    "expected": "answer",
+    "must_cite": [
+      "DPDP Act, Sec 7"
+    ],
+    "source": "new15",
+    "result_label": "live, 2026-12-09, gemini/gemini-3.5-flash-lite",
+    "seed": 0,
+    "label": "VERIFIED",
+    "answerable": true,
+    "tier": "OK",
+    "answer": "Personal data may be processed for certain legitimate uses, such as for the specified purpose for which the Data Principal has voluntarily provided her personal data and not indicated that she does not consent [DPDP Act, Sec 7]. Additionally, personal data may be processed for certain legitimate uses by the State and its instrumentalities to provide or issue prescribed subsidies, benefits, services, certificates, licences, or permits [DPDP Act, Sec 7].",
+    "citations": [
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "7",
+        "quote": "for the specified purpose for which the Data Principal has voluntarily provided her personal data",
+        "valid": true
+      },
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "7",
+        "quote": "for the State and any of its instrumentalities to provide or issue to the Data Principal such subsidy",
+        "valid": true
+      }
+    ],
+    "limitations": "The provided text does not state all circumstances or complete statutory conditions for processing personal data without consent.",
+    "warnings": [],
+    "retrieved_ids": [
+      "[DPDP Act, Sec 9]",
+      "[DPDP Act, Sec 4]",
+      "[DPDP Act, Sec 11]",
+      "[DPDP Act, Sec 17]",
+      "[DPDP Act, Sec 12]",
+      "[DPDP Act, Sec 6]",
+      "[DPDP Act, Sec 5]",
+      "[DPDP Act, Sec 3]",
+      "[DPDP Act, Sec 40]",
+      "[DPDP Act, Schedule]",
+      "[DPDP Act, Sec 7]",
+      "[DPDP Act, Sec 33]"
+    ],
+    "retries": 0,
+    "seconds": 3.09
+  },
+  {
+    "id": "N6",
+    "question": "What must a notice to a Data Principal contain?",
+    "expected": "answer",
+    "must_cite": [
+      "DPDP Act, Sec 5"
+    ],
+    "source": "new15",
+    "result_label": "live, 2026-12-09, gemini/gemini-3.5-flash-lite",
+    "seed": 0,
+    "label": "VERIFIED",
+    "answerable": true,
+    "tier": "OK",
+    "answer": "A notice given by the Data Fiduciary to the Data Principal must inform her of \"the personal data and the purpose for which the same is proposed to be processed\" [DPDP Act, Sec 5]. The notice must also inform the Data Principal of \"the manner in which she may exercise her rights under sub-section (4) of section 6 and section 13\" [DPDP Act, Sec 5]. Additionally, the notice must inform the Data Principal of \"the manner in which the Data Principal may make a complaint to the Board\" [DPDP Act, Sec 5]. Furthermore, the Data Fiduciary must give the Data Principal \"the option to access the contents of the notice referred to in sub-sections (1) and (2) in English or any language specified in the Eighth Schedule to the Constitution\" [DPDP Act, Sec 5].",
+    "citations": [
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "5",
+        "quote": "the personal data and the purpose for which the same is proposed to be processed",
+        "valid": true
+      },
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "5",
+        "quote": "the manner in which she may exercise her rights under sub-section (4) of section 6 and section 13",
+        "valid": true
+      },
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "5",
+        "quote": "the manner in which the Data Principal may make a complaint to the Board",
+        "valid": true
+      },
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "5",
+        "quote": "the option to access the contents of the notice referred to in sub-sections (1) and (2) in English or any language specified in the Eighth Schedule to the Constitution",
+        "valid": true
+      }
+    ],
+    "limitations": "The provided text does not state the specific manner or form prescribed for giving the notice under sub-section (1) or (2) of section 5.",
+    "warnings": [
+      "Limitations sentence 1 names a section or omitted/amended status (positive claims belong in answer): 'The provided text does not state the specific manner or form prescribed for givi'"
+    ],
+    "retrieved_ids": [
+      "[DPDP Act, Sec 5]",
+      "[DPDP Act, Sec 6]",
+      "[IT Act, Sec 26]",
+      "[DPDP Act, Sec 40]",
+      "[DPDP Act, Sec 15]",
+      "[DPDP Act, Sec 13]",
+      "[DPDP Act, Sec 12]",
+      "[DPDP Act, Sec 14]",
+      "[DPDP Act, Sec 17]",
+      "[DPDP Act, Schedule]",
+      "[DPDP Act, Sec 33]"
+    ],
+    "retries": 0,
+    "seconds": 3.75
+  },
+  {
+    "id": "N7",
+    "question": "What extra duties does a Significant Data Fiduciary have?",
+    "expected": "answer",
+    "must_cite": [
+      "DPDP Act, Sec 10"
+    ],
+    "source": "new15",
+    "result_label": "live, 2026-12-09, gemini/gemini-3.5-flash-lite",
+    "seed": 0,
+    "label": "VERIFIED",
+    "answerable": true,
+    "tier": "OK",
+    "answer": "A Significant Data Fiduciary must appoint a Data Protection Officer based in India who acts as a point of contact for the grievance redressal mechanism [DPDP Act, Sec 10]. Additionally, they are required to appoint an independent data auditor to evaluate their compliance with the Act [DPDP Act, Sec 10]. Furthermore, a Significant Data Fiduciary must undertake periodic Data Protection Impact Assessments and periodic audits [DPDP Act, Sec 10].",
+    "citations": [
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "10",
+        "quote": "appoint a Data Protection Officer who shall— (i) represent the Significant Data Fiduciary under the provisions of this Act; (ii) be based in India",
+        "valid": true
+      },
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "10",
+        "quote": "appoint an independent data auditor to carry out data audit, who shall evaluate the compliance of the Significant Data Fiduciary",
+        "valid": true
+      },
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "10",
+        "quote": "periodic Data Protection Impact Assessment, which shall be a process",
+        "valid": true
+      }
+    ],
+    "limitations": "The provided text does not state the specific frequency for periodic audits or Data Protection Impact Assessments.",
+    "warnings": [],
+    "retrieved_ids": [
+      "[DPDP Act, Sec 10]",
+      "[DPDP Act, Sec 8]",
+      "[DPDP Act, Sec 2]",
+      "[DPDP Act, Sec 9]",
+      "[DPDP Act, Schedule]",
+      "[DPDP Act, Sec 7]",
+      "[DPDP Act, Sec 15]",
+      "[DPDP Act, Sec 11]",
+      "[DPDP Act, Sec 17]",
+      "[DPDP Act, Sec 40]",
+      "[DPDP Act, Sec 27]",
+      "[DPDP Act, Sec 33]"
+    ],
+    "retries": 1,
+    "seconds": 5.8
+  },
+  {
+    "id": "N8",
+    "question": "What are the duties of a Data Principal?",
+    "expected": "answer",
+    "must_cite": [
+      "DPDP Act, Sec 15"
+    ],
+    "source": "new15",
+    "result_label": "live, 2026-12-09, gemini/gemini-3.5-flash-lite",
+    "seed": 0,
+    "label": "LLM_ERROR",
+    "answerable": false,
+    "tier": "OK",
+    "answer": "LLM call failed; showing retrieved sections below. (LLM call failed (gemini/gemini-<code/num>-flash-lite): ClientError: <code/num> RESOURCE_EXHAUSTED. {'error': {'code': <code/num>, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)",
+    "citations": [],
+    "limitations": "LLM call failed (gemini/gemini-<code/num>-flash-lite): ClientError: <code/num> RESOURCE_EXHAUSTED. {'error': {'code': <code/num>, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-",
+    "warnings": [],
+    "retrieved_ids": [
+      "[DPDP Act, Sec 8]",
+      "[DPDP Act, Sec 13]",
+      "[DPDP Act, Sec 12]",
+      "[DPDP Act, Sec 6]",
+      "[DPDP Act, Sec 15]",
+      "[DPDP Act, Sec 14]",
+      "[DPDP Act, Sec 11]",
+      "[DPDP Act, Sec 4]",
+      "[DPDP Act, Sec 17]",
+      "[DPDP Act, Sec 27]",
+      "[DPDP Act, Sec 40]",
+      "[DPDP Act, Schedule]",
+      "[DPDP Act, Sec 33]"
+    ],
+    "retries": 0,
+    "seconds": 2.27
+  }
+]

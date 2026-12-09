@@ -29,7 +29,7 @@ Start the Streamlit web app without any LLM API key:
 streamlit run src/app/streamlit_app.py --server.headless true
 ```
 *(Remove `--server.headless true` to open your browser automatically.)*
-In the left sidebar, select any question under **Demo answers (saved, not live)** (e.g. `Q1 | seed 0 (VERIFIED)`).
+In the left sidebar, check **Status** (index present/missing, section/unit counts, provider/model, API key set `yes`/`no`, version `v1.0.0`, log path `logs/app.log`), and select any question under **Demo answers (saved, not live)** (e.g. `Q1 | seed 0 (VERIFIED)`). Switch to the **Evaluation** tab to view the `40`-question (`dev25` vs `new15`) results or click **Re-check retrieval now (no key needed)**.
 
 ## 4. Build the Search Index
 Required before running live queries or `tests/test_retrieval.py` slow checks (one-time; downloads `BAAI/bge-small-en-v1.5`, ~128 MB (`128.4 MB` HF cache); measured `82.41s` total / `61.44s` build on a fresh folder + fresh venv + fresh HF cache):

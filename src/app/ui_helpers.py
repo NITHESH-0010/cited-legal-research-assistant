@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -285,3 +287,86 @@ def load_sections_map(path: str | Path = "data/processed/sections.json") -> dict
         cid = format_citation_id(sec["act_name"], sec["section_number"])
         out[cid] = sec
     return out
+
+
+def read_app_version(path: str | Path = "VERSION") -> str:
+    """Read application version string from VERSION file."""
+    p = Path(path)
+    return p.read_text(encoding="utf-8").strip() if p.exists() else "0.0.0"
+
+
+def get_app_status(
+    *,
+    provider: str,
+    model: str,
+    sections_path: str | Path = "data/processed/sections.json",
+    chroma_dir: str | Path = "data/index/chroma",
+    bm25_path: str | Path = "data/index/bm25.pkl",
+    manifest_path: str | Path = "data/index/manifest.json",
+    version_path: str | Path = "VERSION",
+    log_path: str | Path = "logs/app.log",
+) -> dict[str, Any]:
+    """Collect read-only system status without exposing API key values."""
+    index_ok = Path(chroma_dir).exists() and Path(bm25_path).exists()
+    sec_count = 0
+    sp = Path(sections_path)
+    if sp.exists():
+        try:
+            sec_count = len(json.loads(sp.read_text(encoding="utf-8")))
+        except Exception:
+            sec_count = 0
+
+    unit_count = 0
+    mp = Path(manifest_path)
+    if mp.exists():
+        try:
+            unit_count = int(json.loads(mp.read_text(encoding="utf-8")).get("unit_count", 0))
+        except Exception:
+            unit_count = 0
+
+    env_map = {
+        "gemini": "GEMINI_API_KEY",
+        "anthropic": "ANTHROPIC_API_KEY",
+        "openai": "OPENAI_API_KEY",
+    }
+    raw_key = os.getenv("LLM_API_KEY", "").strip() or os.getenv(env_map.get(provider, ""), "").strip()
+    key_set = bool(raw_key)
+
+    return {
+        "index_present": index_ok,
+        "index_status": "present" if index_ok else "missing (run: python -m src.retrieval.build_index)",
+        "section_count": sec_count,
+        "unit_count": unit_count,
+        "provider": provider,
+        "model": model,
+        "key_set": key_set,
+        "version": read_app_version(version_path),
+        "log_path": str(log_path),
+    }
+
+
+def log_question_event(
+    log_path: str | Path,
+    *,
+    query: str,
+    tier: str,
+    label: str,
+    retries: int,
+    latency_s: float,
+    error: str = "",
+) -> None:
+    """Append one scrubbed log line per question (max 200 chars of query, never keys)."""
+    p = Path(log_path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    safe_q = re.sub(r"\s+", " ", query or "").strip()[:200]
+    safe_err = re.sub(r"\s+", " ", error or "").strip()[:200]
+    for pat in (r"AIza[0-9A-Za-z_-]{35}", r"\bsk-(?:proj-|ant-)?[0-9A-Za-z_-]{20,}", r"([?&]key=)[^&\s\"']+"):
+        safe_q = re.sub(pat, "***", safe_q)
+        safe_err = re.sub(pat, "***", safe_err)
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    line = (
+        f"{ts} | tier={tier} | label={label} | retries={retries} | "
+        f"latency={latency_s:.2f}s | err={safe_err or 'none'} | q={safe_q!r}\n"
+    )
+    with p.open("a", encoding="utf-8") as f:
+        f.write(line)

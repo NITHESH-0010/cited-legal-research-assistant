@@ -26,3 +26,6 @@ data/chroma/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Runtime logs
+logs/
