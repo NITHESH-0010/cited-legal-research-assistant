@@ -57,8 +57,8 @@ python -m scripts.security_scan
 *(macOS/Linux, not tested on this OS: `LLM_PROVIDER=mock python -m pytest -q`)*
 
 ## 7. What a Correct Result Looks Like
-- **Fast `pytest -q`:** `66 passed, 2 deselected` in a git checkout (`64 passed, 1 skipped, 2 deselected` in an extracted zip — 1 test skips in `tests/test_ui_helpers.py` because `data/cache/battery_results.json` is gitignored and not included in the zip; no failures, no `ModuleNotFoundError`).
-- **Full `pytest -m "slow or not slow" -q`:** `68 passed` in a git checkout (`66 passed, 1 skipped` in an extracted zip; same 1 skipped test).
+- **Fast `pytest -q`:** `66 passed, 2 deselected` (`11.78s` / `10.97s`) in a git checkout; `65 passed, 1 skipped, 2 deselected` (`34.42s` / `30.67s`) in an extracted zip — 1 test skips in `tests/test_ui_helpers.py` because `data/cache/battery_results.json` is gitignored and not included in the zip; no failures, no `ModuleNotFoundError`.
+- **Full `pytest -m "slow or not slow" -q`:** `68 passed` (`56.56s`) in a git checkout; `67 passed, 1 skipped` (`50.53s`) in an extracted zip after running `python -m src.retrieval.build_index` (same 1 skipped test; running full `pytest` before `build_index` fails 1 test with `FileNotFoundError: Index not found`).
 - **Security scan (`python -m scripts.security_scan`):** Requires a `.git` repository; prints `SECURITY SCAN: PASS` with `0` findings.
 - **Streamlit UI:**
   - Persistent yellow **Disclaimer: Not legal advice** banner at the top of every screen.

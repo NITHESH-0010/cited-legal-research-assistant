@@ -2,7 +2,7 @@
 
 ## CURRENT STATE (read this first)
 - **Status:** Day 5 Complete (Metrics, Delivery Packaging & Clean-Machine Verification), zero live LLM calls
-- **Last commit:** `e75e635` (base for Day 5 security-scan allowlist, doc fixes & zip re-verification)
+- **Last verified code commit:** `574543b` (docs-only count fix)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
@@ -10,7 +10,7 @@
   - Day 4 (Runs A–E): Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`), saved demo (`data/demo/demo_results.json`), `AppTest` + launch tests -> `DAY4_REPORT.md`
   - Day 5: `METRICS.md`, `scripts/metrics.py`, pinned `requirements.txt`, `README.md`, `SKILL.md`, `DAY5_REPORT.md`, zip delivery
 - **Key numbers:**
-  - Tests: `66 passed, 2 deselected` (git checkout fast) / `64 passed, 1 skipped, 2 deselected` (zip fast), `66 passed, 1 skipped` (zip full), `SECURITY SCAN: PASS`
+  - Tests (`LLM_PROVIDER=mock`): repo `66 passed, 2 deselected` (`11.78s`/`10.97s`) & `68 passed in 56.56s` (full); zip `65 passed, 1 skipped, 2 deselected` (`34.42s`/`30.67s`) & `67 passed, 1 skipped in 50.53s` (full), `SECURITY SCAN: PASS`
   - Metrics (`METRICS.md`, 75 saved runs): citation validity `100.0%` (`88.2%` first-attempt), strict behavior `96.0%` (`72/75`), gold `>=2/3` `81.2%` (`26/32`)
   - Retrieval: section-title `hit@5=100.0%, MRR=1.0000`; paraphrase `hit@5=91.7%, recall@5=48.5%, MRR=0.4944/0.5167`
 - **Public interfaces:**
@@ -23,10 +23,10 @@
 - **Next action:** Final delivery zip verification & push
 
 ## Current status
-- Day: 5 Run G (metrics corrections)
-- Last updated: 2026-12-08 13:28 IST
-- Overall: Day 5 Run G complete (`65 passed, 2 deselected` in `7.42s`/`7.76s` warm; `METRICS.md` & `README.md` updated with MRR reconciliation, strict behavior, first-attempt validity, and refusal split; `SECURITY SCAN: PASS`)
-- Next action: Day 5 remaining polish / final submission
+- Day: 5 Complete (docs-only count fix)
+- Last updated: 2026-12-09 12:30 IST
+- Overall: Day 5 complete (repo `66 passed, 2 deselected` / `68 passed` full; zip `65 passed, 1 skipped, 2 deselected` / `67 passed, 1 skipped` full; `SECURITY SCAN: PASS`)
+- Next action: Submit portal reports & final link
 
 ## Day tracker
 | Day | Date | Goal | Status |
@@ -35,7 +35,7 @@
 | 2 | Thu 3 Dec | Hybrid retrieval | Complete |
 | 3 | Fri 4 Dec | Generation + citation validator | Complete |
 | 4 | Sat 5 Dec | UI + refusals | Complete |
-| 5 | Sun 6 Dec | Evaluation + fixes | Run G complete |
+| 5 | Sun 6 Dec | Evaluation + fixes | Complete |
 | Buffer | 7-8 Dec | Polish + final push | Not started |
 
 ## Task checklist
@@ -94,6 +94,7 @@
 | 2026-12-09 11:45 IST | Day 5 final delivery (Steps 1-5): pinned requirements.txt in fresh temp venv (65 passed in 14.65s), rewrote README.md as product README, created SKILL.md & DAY5_REPORT.md, updated PROGRESS.md (CURRENT STATE, Metrics, checklist) & CEHPOINT_REQUIREMENTS.md | requirements.txt, README.md, SKILL.md, DAY5_REPORT.md, CEHPOINT_REQUIREMENTS.md, PROGRESS.md | Done |
 | 2026-12-09 11:57 IST | Day 5 Step 6 clean-machine verification: built zip via git archive (1,180,890 bytes), verified 0 secrets/forbidden dirs, ran full clean-machine test (pip install 588.78s, build_index 82.41s / 128.4 MB HF cache, fast pytest 64 passed/1 skipped in 11.67s, full pytest 66 passed/1 skipped in 55.63s, headless streamlit OK), marked clean-machine install DONE in CEHPOINT_REQUIREMENTS.md, updated README/SKILL/DAY5_REPORT/PROGRESS | README.md, SKILL.md, CEHPOINT_REQUIREMENTS.md, DAY5_REPORT.md, PROGRESS.md | Done |
 | 2026-12-09 12:12 IST | Day 5 security-scan placeholder fix & zip re-verification: proved 6380682/2d26d4a hits were only LLM_API_KEY=your_key_here, added placeholder allowlist to scripts/security_scan.py + tests/test_security_scan.py (PASS), updated SKILL.md/DAY5_REPORT.md/CEHPOINT_REQUIREMENTS.md/PROGRESS.md, rebuilt & re-verified zip | scripts/security_scan.py, tests/test_security_scan.py, SKILL.md, DAY5_REPORT.md, CEHPOINT_REQUIREMENTS.md, PROGRESS.md | Done |
+| 2026-12-09 12:30 IST | Day 5 docs-only count fix: measured fast (x2) & full pytest in clean_test_2 (65 passed/1 skipped in 34.42s/30.67s; 67 passed/1 skipped in 50.53s) and repo (66 passed in 11.78s/10.97s; 68 passed in 56.56s), synced counts across README.md, SKILL.md, DAY5_REPORT.md & PROGRESS.md, rebuilt & verified zip | README.md, SKILL.md, DAY5_REPORT.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |

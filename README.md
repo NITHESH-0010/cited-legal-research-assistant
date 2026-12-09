@@ -4,7 +4,7 @@ A cited legal research assistant that answers plain-English questions over India
 Every claim is backed by an exact section citation (`[IT Act, Sec N]` / `[DPDP Act, Sec N]`) and verbatim quoted text validated against the source PDFs.
 If the provided Acts do not support an answer, the assistant refuses instead of guessing.
 
-**Status:** Complete through evaluation and delivery packaging (`65` fast tests passing, `67` full tests passing, `SECURITY SCAN: PASS`, `9` saved demo answers included).
+**Status:** Complete through evaluation and delivery packaging (`66` fast / `68` full tests passing in the git repo; `65 passed, 1 skipped` fast / `67 passed, 1 skipped` full in the unzipped package; `SECURITY SCAN: PASS`; `9` saved demo answers included).
 
 ## Quick Start (No API Key — Demo Mode)
 
@@ -55,12 +55,12 @@ Tested on **Windows (PowerShell)** with **Python 3.12.0** (macOS/Linux commands 
 
 ## Running Tests
 
-Run the fast suite (skips slow PDF/model tests; measured `18.32s` on first run and `11.71s` on second run for `65 passed, 2 deselected`, with `LLM_PROVIDER=mock`):
+Run the fast suite (skips slow PDF/model tests; in the git repo measured `11.78s` on first run and `10.97s` on second run for `66 passed, 2 deselected`; in the unzipped package measured `34.42s` on first run and `30.67s` on second run for `65 passed, 1 skipped, 2 deselected`, with `LLM_PROVIDER=mock`):
 ```powershell
 python -m pytest -q
 ```
 
-Run the full suite (includes `@pytest.mark.slow` PDF and embedding tests):
+Run the full suite (includes `@pytest.mark.slow` PDF and embedding tests, after `build_index`; in the git repo measured `68 passed in 56.56s`; in the unzipped package measured `67 passed, 1 skipped in 50.53s`):
 ```powershell
 python -m pytest -m "slow or not slow" -q
 ```
