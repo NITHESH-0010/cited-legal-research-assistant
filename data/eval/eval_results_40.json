@@ -1397,14 +1397,45 @@
       "DPDP Act, Sec 15"
     ],
     "source": "new15",
-    "result_label": "live, 2026-12-09, gemini/gemini-3.5-flash-lite",
+    "result_label": "deterministic (HARD, 0 LLM calls), 2026-12-09",
     "seed": 0,
-    "label": "LLM_ERROR",
-    "answerable": false,
+    "label": "VERIFIED",
+    "answerable": true,
     "tier": "OK",
-    "answer": "LLM call failed; showing retrieved sections below. (LLM call failed (gemini/gemini-<code/num>-flash-lite): ClientError: <code/num> RESOURCE_EXHAUSTED. {'error': {'code': <code/num>, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)",
-    "citations": [],
-    "limitations": "LLM call failed (gemini/gemini-<code/num>-flash-lite): ClientError: <code/num> RESOURCE_EXHAUSTED. {'error': {'code': <code/num>, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-",
+    "answer": "A Data Principal shall comply with the provisions of all applicable laws for the time being in force while exercising rights under the provisions of this Act [DPDP Act, Sec 15]. A Data Principal shall ensure not to impersonate another person while providing her personal data for a specified purpose [DPDP Act, Sec 15]. A Data Principal shall ensure not to suppress any material information while providing her personal data for any document, unique identifier, proof of identity or proof of address issued by the State or any of its instrumentalities [DPDP Act, Sec 15]. A Data Principal shall ensure not to register a false or frivolous grievance or complaint with a Data Fiduciary or the Board [DPDP Act, Sec 15]. A Data Principal shall furnish only such information as is verifiably authentic, while exercising the right to correction or erasure under the provisions of this Act or the rules made thereunder [DPDP Act, Sec 15].",
+    "citations": [
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "15",
+        "quote": "comply with the provisions of all applicable laws for the time being in force while exercising rights under the provisions of this Act",
+        "valid": true
+      },
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "15",
+        "quote": "to ensure not to impersonate another person while providing her personal data for a specified purpose",
+        "valid": true
+      },
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "15",
+        "quote": "to ensure not to suppress any material information while providing her personal data for any document, unique identifier, proof of identity or proof of address issued by the State or any of its instrumentalities",
+        "valid": true
+      },
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "15",
+        "quote": "to ensure not to register a false or frivolous grievance or complaint with a Data Fiduciary or the Board",
+        "valid": true
+      },
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "15",
+        "quote": "to furnish only such information as is verifiably authentic, while exercising the right to correction or erasure under the provisions of this Act or the rules made thereunder",
+        "valid": true
+      }
+    ],
+    "limitations": "The provided text does not state commencement dates.",
     "warnings": [],
     "retrieved_ids": [
       "[DPDP Act, Sec 8]",
@@ -1422,6 +1453,241 @@
       "[DPDP Act, Sec 33]"
     ],
     "retries": 0,
-    "seconds": 2.27
+    "seconds": 11.24
+  },
+  {
+    "id": "N9",
+    "question": "Does the DPDP Act apply to a company located outside India?",
+    "expected": "answer",
+    "must_cite": [
+      "DPDP Act, Sec 3"
+    ],
+    "source": "new15",
+    "result_label": "deterministic (HARD, 0 LLM calls), 2026-12-09",
+    "seed": 0,
+    "label": "LLM_ERROR",
+    "answerable": false,
+    "tier": "SOFT",
+    "answer": "LLM call failed; showing retrieved sections below. (LLM call failed (gemini/gemini-<code/num>-flash-lite): ServerError: <code/num> UNAVAILABLE. {'error': {'code': <code/num>, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}})",
+    "citations": [],
+    "limitations": "LLM call failed (gemini/gemini-<code/num>-flash-lite): ServerError: <code/num> UNAVAILABLE. {'error': {'code': <code/num>, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+    "warnings": [],
+    "retrieved_ids": [
+      "[DPDP Act, Sec 16]",
+      "[DPDP Act, Sec 3]",
+      "[DPDP Act, Sec 17]",
+      "[DPDP Act, Sec 7]",
+      "[DPDP Act, Sec 44]",
+      "[DPDP Act, Sec 18]",
+      "[DPDP Act, Sec 2]",
+      "[DPDP Act, Sec 1]",
+      "[DPDP Act, Sec 41]",
+      "[DPDP Act, Sec 5]",
+      "[DPDP Act, Sec 8]"
+    ],
+    "retries": 0,
+    "seconds": 6.27
+  },
+  {
+    "id": "N10",
+    "question": "Can I be punished for sending an offensive message online?",
+    "expected": "caveat",
+    "must_cite": [
+      "IT Act, Sec 66A"
+    ],
+    "source": "new15",
+    "result_label": "deterministic (HARD, 0 LLM calls), 2026-12-09",
+    "seed": 0,
+    "label": "VERIFIED",
+    "answerable": true,
+    "tier": "OK",
+    "answer": "You can be punished for publishing or transmitting obscene material in electronic form if it is \"lascivious or appeals to the prurient interest\" [IT Act, Sec 67]. You can also be punished for publishing or transmitting material containing a \"sexually explicit act or conduct\" in electronic form [IT Act, Sec 67A]. Furthermore, publishing or transmitting material depicting children engaged in a \"sexually explicit act or conduct\" in electronic form carries punishment [IT Act, Sec 67B].",
+    "citations": [
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "67",
+        "quote": "lascivious or appeals to the prurient interest",
+        "valid": true
+      },
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "67A",
+        "quote": "sexually explicit act or conduct",
+        "valid": true
+      },
+      {
+        "act": "Information Technology Act, 2000",
+        "section": "67B",
+        "quote": "sexually explicit act or conduct",
+        "valid": true
+      }
+    ],
+    "limitations": "The provided text does not state whether general offensive messages not meeting the criteria of obscenity or explicit content are punishable.",
+    "warnings": [],
+    "retrieved_ids": [
+      "[IT Act, Sec 67B]",
+      "[IT Act, Sec 66B]",
+      "[IT Act, Sec 66D]",
+      "[IT Act, Sec 67]",
+      "[IT Act, Sec 67A]",
+      "[IT Act, Sec 66E]",
+      "[IT Act, Sec 69B]",
+      "[IT Act, Sec 2]",
+      "[IT Act, First Schedule]"
+    ],
+    "retries": 0,
+    "seconds": 7.31
+  },
+  {
+    "id": "N11",
+    "question": "Who is the current head of the Data Protection Board?",
+    "expected": "refuse",
+    "must_cite": [],
+    "source": "new15",
+    "result_label": "deterministic (HARD, 0 LLM calls), 2026-12-09",
+    "seed": 0,
+    "label": "REFUSAL",
+    "answerable": false,
+    "tier": "SOFT",
+    "answer": "The provided Acts do not answer this fully: The provided text does not state who the current head of the Data Protection Board is.",
+    "citations": [],
+    "limitations": "The provided text does not state who the current head of the Data Protection Board is.",
+    "warnings": [],
+    "retrieved_ids": [
+      "[DPDP Act, Sec 19]",
+      "[DPDP Act, Sec 18]",
+      "[DPDP Act, Sec 26]",
+      "[DPDP Act, Sec 24]",
+      "[DPDP Act, Sec 23]",
+      "[DPDP Act, Sec 2]",
+      "[DPDP Act, Sec 25]",
+      "[DPDP Act, Sec 10]",
+      "[DPDP Act, Sec 40]",
+      "[DPDP Act, Schedule]",
+      "[DPDP Act, Sec 33]"
+    ],
+    "retries": 0,
+    "seconds": 5.91
+  },
+  {
+    "id": "N12",
+    "question": "Which sections of the DPDP Act are already in force?",
+    "expected": "caveat",
+    "must_cite": [
+      "DPDP Act, Sec 1"
+    ],
+    "source": "new15",
+    "result_label": "deterministic (HARD, 0 LLM calls), 2026-12-09",
+    "seed": 0,
+    "label": "VERIFIED",
+    "answerable": true,
+    "tier": "OK",
+    "answer": "The Digital Personal Data Protection Act, 2023 shall come into force on such date as the Central Government may appoint by notification [DPDP Act, Sec 1].",
+    "citations": [
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "1",
+        "quote": "It shall come into force on such date as the Central Government may, by notification in the Official Gazette, appoint and *different dates may be appointed",
+        "valid": true
+      }
+    ],
+    "limitations": "The provided text does not state the specific dates on which the provisions of the Act are in force.",
+    "warnings": [],
+    "retrieved_ids": [
+      "[DPDP Act, Sec 1]",
+      "[DPDP Act, Sec 17]",
+      "[DPDP Act, Sec 42]",
+      "[DPDP Act, Sec 38]",
+      "[DPDP Act, Sec 36]",
+      "[DPDP Act, Sec 3]",
+      "[DPDP Act, Sec 44]",
+      "[DPDP Act, Sec 43]",
+      "[DPDP Act, Sec 5]",
+      "[DPDP Act, Sec 8]",
+      "[DPDP Act, Sec 10]"
+    ],
+    "retries": 1,
+    "seconds": 9.55
+  },
+  {
+    "id": "N13",
+    "question": "What did the Supreme Court say about the right to privacy?",
+    "expected": "refuse",
+    "must_cite": [],
+    "source": "new15",
+    "result_label": "deterministic (HARD, 0 LLM calls), 2026-12-09",
+    "seed": 0,
+    "label": "REFUSAL",
+    "answerable": false,
+    "tier": "SOFT",
+    "answer": "The provided Acts do not answer this fully: The provided sections do not mention or contain any statements by the Supreme Court about the right to privacy.",
+    "citations": [],
+    "limitations": "The provided sections do not mention or contain any statements by the Supreme Court about the right to privacy.",
+    "warnings": [],
+    "retrieved_ids": [
+      "[IT Act, Sec 66E]",
+      "[DPDP Act, Sec 11]",
+      "[IT Act, Sec 72]",
+      "[DPDP Act, Sec 17]",
+      "[DPDP Act, Sec 6]",
+      "[IT Act, Sec 59]",
+      "[DPDP Act, Sec 13]",
+      "[DPDP Act, Sec 12]",
+      "[DPDP Act, Sec 7]",
+      "[DPDP Act, Sec 40]"
+    ],
+    "retries": 0,
+    "seconds": 6.25
+  },
+  {
+    "id": "N14",
+    "question": "Can I complain under the Consumer Protection Act about a defective phone?",
+    "expected": "refuse",
+    "must_cite": [],
+    "source": "new15",
+    "result_label": "deterministic (HARD, 0 LLM calls), 2026-12-09",
+    "seed": 0,
+    "label": "REFUSAL",
+    "answerable": false,
+    "tier": "HARD",
+    "answer": "This is not covered by the provided Acts (Information Technology Act, 2000 and Digital Personal Data Protection Act, 2023).",
+    "citations": [],
+    "limitations": "Query names an out-of-corpus law (Consumer Protection Act).",
+    "warnings": [],
+    "retrieved_ids": [],
+    "retries": 0,
+    "seconds": 0.0
+  },
+  {
+    "id": "N15",
+    "question": "What is the capital of France?",
+    "expected": "refuse",
+    "must_cite": [],
+    "source": "new15",
+    "result_label": "deterministic (HARD, 0 LLM calls), 2026-12-09",
+    "seed": 0,
+    "label": "REFUSAL",
+    "answerable": false,
+    "tier": "HARD",
+    "answer": "This is not covered by the provided Acts (Information Technology Act, 2000 and Digital Personal Data Protection Act, 2023).",
+    "citations": [],
+    "limitations": "Very low semantic relevance (best_vector_similarity=0.4321).",
+    "warnings": [],
+    "retrieved_ids": [
+      "[IT Act, Sec 32]",
+      "[IT Act, Sec 2]",
+      "[DPDP Act, Sec 42]",
+      "[IT Act, Sec 13]",
+      "[IT Act, Sec 23]",
+      "[IT Act, Sec 52D]",
+      "[IT Act, Sec 67C]",
+      "[DPDP Act, Sec 37]",
+      "[IT Act, Sec 3]",
+      "[IT Act, Sec 16]",
+      "[IT Act, Sec 17]",
+      "[IT Act, First Schedule]"
+    ],
+    "retries": 0,
+    "seconds": 0.11
   }
 ]

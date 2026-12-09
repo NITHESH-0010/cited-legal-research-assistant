@@ -31,10 +31,10 @@ Source: `data/eval/battery_results_run_j.json` (`25` questions x `3` seeds = `75
   - **Full git repo (`.venv`):** fast `pytest -q` `66 passed, 2 deselected` (`11.78s` first / `10.97s` second); full `pytest -m "slow or not slow" -q` `68 passed in 56.56s`.
 
 - **40-question evaluation (`tests/eval_questions_40.json`, `scripts/eval_report.py`):**
-  - Combined `dev25` (Run J seed 0, `25/25`) + `new15` (live seed 0 on `gemini/gemini-3.5-flash-lite`; `N1`–`N7` `VERIFIED`, `N8` hit `429 RESOURCE_EXHAUSTED` and stopped at once, `N9`–`N15` `NOT RUN`).
-  - Overall (`33/40` executed): citation validity `100.0%` (`59/59`), strict/lenient behavior `93.9%` (`31/33`), gold coverage `82.5%` (`33/40`), refusal accuracy `100.0%` (`7/7`).
-  - `new15` (`8/15` executed, `7` `NOT RUN`, `1` `LLM_ERROR`): citation validity `100.0%` (`18/18`), strict/lenient behavior `87.5%` (`7/8`), gold coverage `87.5%` (`7/8`).
-- **Streamlit UI v1.0.0:** Added **Evaluation** tab (`dev25` vs `new15` metrics, per-question table, no-key `hit@5` retrieval re-check, key-gated live eval), sidebar **Status** expander, `VERSION` (`1.0.0`), `CHANGELOG.md`, and `logs/app.log` logging (`logs/` gitignored).
+  - Combined `dev25` (Run J seed 0, `25/25`) + `new15` (live seed 0 on `gemini/gemini-3.5-flash-lite` + deterministic `HARD` refusals `N14`/`N15` with `0` LLM calls; `N1`–`N8`, `N10`, `N12` `VERIFIED`; `N11`, `N13`–`N15` `REFUSAL`; `N9` `LLM_ERROR`).
+  - Overall (`39` executed with a result / `1` `LLM_ERROR` / `0` not run): citation validity `100.0%` (`68/68`), strict/lenient behavior `95.0%` (`38/40`, `LLM_ERROR` counts as a miss), gold sections `81.4%` (`35/43` gold sections; `LLM_ERROR` counts as a miss), refusal accuracy `100.0%` (`11/11`).
+  - `new15` (`14` executed with a result / `1` `LLM_ERROR` / `0` not run): citation validity `100.0%` (`27/27`), strict/lenient behavior `93.3%` (`14/15`, `LLM_ERROR` counts as a miss), gold sections `81.8%` (`9/11` gold sections; `LLM_ERROR` counts as a miss), refusal accuracy `100.0%` (`4/4`).
+- **Streamlit UI v1.0.1:** Added **Evaluation** tab (`dev25` vs `new15` metrics, per-question table, no-key `hit@5` retrieval re-check, key-gated live eval, `PARTIAL` banner naming `NOT RUN` ids when any exist), sidebar **Status** expander, `VERSION` (`1.0.1`), `CHANGELOG.md`, and `logs/app.log` logging (`logs/` gitignored).
 
 ## 4. What Was NOT Verified
 - **Live LLM through the Streamlit UI:** Zero live LLM calls were made on Day 4–5 (Gemini free-tier quota exhausted in Day 3 Run K/K2; live `Ask` path tested only with `AppTest` stubs).

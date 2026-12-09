@@ -29,7 +29,7 @@ Start the Streamlit web app without any LLM API key:
 streamlit run src/app/streamlit_app.py --server.headless true
 ```
 *(Remove `--server.headless true` to open your browser automatically.)*
-In the left sidebar, check **Status** (index present/missing, section/unit counts, provider/model, API key set `yes`/`no`, version `v1.0.0`, log path `logs/app.log`), and select any question under **Demo answers (saved, not live)** (e.g. `Q1 | seed 0 (VERIFIED)`). Switch to the **Evaluation** tab to view the `40`-question (`dev25` vs `new15`) results or click **Re-check retrieval now (no key needed)**.
+In the left sidebar, check **Status** (index present/missing, section/unit counts, provider/model, API key set `yes`/`no`, version `v1.0.1`, log path `logs/app.log`), and select any question under **Demo answers (saved, not live)** (e.g. `Q1 | seed 0 (VERIFIED)`). Switch to the **Evaluation** tab to view the `40`-question (`dev25` vs `new15`) results or click **Re-check retrieval now (no key needed)**.
 
 ## 4. Build the Search Index
 Required before running live queries or `tests/test_retrieval.py` slow checks (one-time; downloads `BAAI/bge-small-en-v1.5`, ~128 MB (`128.4 MB` HF cache); measured `82.41s` total / `61.44s` build on a fresh folder + fresh venv + fresh HF cache):
@@ -57,8 +57,8 @@ python -m scripts.security_scan
 *(macOS/Linux, not tested on this OS: `LLM_PROVIDER=mock python -m pytest -q`)*
 
 ## 7. What a Correct Result Looks Like
-- **Fast `pytest -q`:** `66 passed, 2 deselected` (`11.78s` / `10.97s`) in a git checkout; `65 passed, 1 skipped, 2 deselected` (`34.42s` / `30.67s`) in an extracted zip — 1 test skips in `tests/test_ui_helpers.py` because `data/cache/battery_results.json` is gitignored and not included in the zip; no failures, no `ModuleNotFoundError`.
-- **Full `pytest -m "slow or not slow" -q`:** `68 passed` (`56.56s`) in a git checkout; `67 passed, 1 skipped` (`50.53s`) in an extracted zip after running `python -m src.retrieval.build_index` (same 1 skipped test; running full `pytest` before `build_index` fails 1 test with `FileNotFoundError: Index not found`).
+- **Fast `pytest -q`:** `69 passed, 2 deselected` (`14.10s` / `16.34s`) in a git checkout; `68 passed, 1 skipped, 2 deselected` in an extracted zip — 1 test skips in `tests/test_ui_helpers.py` because `data/cache/battery_results.json` is gitignored and not included in the zip; no failures, no `ModuleNotFoundError`.
+- **Full `pytest -m "slow or not slow" -q`:** `71 passed` (`61.32s`) in a git checkout; `70 passed, 1 skipped` in an extracted zip after running `python -m src.retrieval.build_index` (same 1 skipped test; running full `pytest` before `build_index` fails 1 test with `FileNotFoundError: Index not found`).
 - **Security scan (`python -m scripts.security_scan`):** Requires a `.git` repository; prints `SECURITY SCAN: PASS` with `0` findings.
 - **Streamlit UI:**
   - Persistent yellow **Disclaimer: Not legal advice** banner at the top of every screen.

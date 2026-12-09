@@ -63,9 +63,11 @@ def _summarize_subset(rows: list[dict[str, Any]]) -> dict[str, Any]:
                     gold_hits += 1
 
     n_exec = len(executed)
+    executed_with_result = n_exec - llm_errors
     return {
         "total": len(rows),
         "executed": n_exec,
+        "executed_with_result": executed_with_result,
         "not_run": not_run,
         "llm_errors": llm_errors,
         "valid_citations": valid_cits,
@@ -139,10 +141,12 @@ def compute_eval_40_report(
             }
         )
 
+    not_run_ids = [r["id"] for r in merged_rows if r.get("label") == "NOT RUN"]
     return {
         "overall": _summarize_subset(merged_rows),
         "dev25": _summarize_subset([r for r in merged_rows if r.get("source") == "dev25"]),
         "new15": _summarize_subset([r for r in merged_rows if r.get("source") == "new15"]),
+        "not_run_ids": not_run_ids,
         "table": table_rows,
     }
 
@@ -159,11 +163,11 @@ def format_eval_40_report(report: dict[str, Any]) -> str:
         lines.extend(
             [
                 f"## {title}",
-                f"- Executed: {s['executed']}/{s['total']} (not_run={s['not_run']}, llm_errors={s['llm_errors']})",
+                f"- Questions: {s['executed_with_result']} executed with a result / {s['llm_errors']} LLM errors / {s['not_run']} not run (of {s['total']})",
                 f"- Citation validity: {s['citation_validity']*100:.1f}% ({s['valid_citations']}/{s['total_citations']})",
                 f"- Behavior accuracy: strict {s['strict_accuracy']*100:.1f}% ({s['strict_pass']}/{s['executed']}), "
-                f"lenient {s['lenient_accuracy']*100:.1f}% ({s['lenient_pass']}/{s['executed']})",
-                f"- Gold coverage: {s['gold_coverage']*100:.1f}% ({s['gold_hits']}/{s['gold_total']})",
+                f"lenient {s['lenient_accuracy']*100:.1f}% ({s['lenient_pass']}/{s['executed']}) (LLM_ERROR counts as a miss)",
+                f"- Gold sections: {s['gold_coverage']*100:.1f}% ({s['gold_hits']}/{s['gold_total']} gold sections; LLM_ERROR counts as a miss)",
                 f"- Refusal accuracy: {ref_str}",
                 "",
             ]

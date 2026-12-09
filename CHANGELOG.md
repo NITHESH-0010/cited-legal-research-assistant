@@ -2,6 +2,10 @@
 
 All notable milestones for **Cited Legal Research Assistant (IT Act 2000 + DPDP Act 2023)**.
 
+## [v1.0.1] — Day 5 (Completed 40-Question Evaluation & Wording Fixes)
+- Resumed and completed `N8`–`N15` (`new15` = `14` executed with a result / `1` `LLM_ERROR` (`N9`) / `0` not run; deterministic `HARD` refusals `N14`, `N15` ran with `0` LLM calls); rebuilt `data/eval/eval_results_40.json` (`39` executed with a result / `1` `LLM_ERROR` / `0` not run; citation validity `100.0%` `68/68`; strict/lenient behavior `95.0%` `38/40`; `35/43` gold sections `81.4%`; refusal accuracy `100.0%` `11/11`).
+- Fixed wording in `scripts/eval_report.py`, Streamlit **Evaluation** tab, `README.md`, `SKILL.md`, and `DAY5_REPORT.md` (`gold sections` with counts, `LLM_ERROR counts as a miss`, `executed with a result / LLM errors / not run`, and `PARTIAL` banner naming `NOT RUN` ids when any exist).
+
 ## [v1.0.0] — Day 5 (Evaluation, Packaging & Clean-Machine Verification)
 - Added 40-question evaluation set (`tests/eval_questions_40.json`: `25` dev + `15` new) and `scripts/eval_report.py`.
 - Added Streamlit **Evaluation** tab (`dev25` vs `new15` metrics, per-question table, no-key retrieval `hit@5` re-check, optional live eval), sidebar **Status** expander, and `logs/app.log` logging.

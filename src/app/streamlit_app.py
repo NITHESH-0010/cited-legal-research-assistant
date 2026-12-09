@@ -231,11 +231,8 @@ def _render_evaluation_tab(provider: str, model: str, key_set: bool) -> None:
     )
     report = compute_eval_40_report(results_40, questions_40)
 
-    if report["overall"]["not_run"] > 0:
-        st.info(
-            f"Partial evaluation: {report['overall']['executed']}/{report['overall']['total']} "
-            f"executed ({report['overall']['not_run']} NOT RUN)."
-        )
+    if report["not_run_ids"]:
+        st.warning(f"PARTIAL EVALUATION — NOT RUN: {', '.join(report['not_run_ids'])}")
 
     c1, c2, c3 = st.columns(3)
     for col, key, title in [
@@ -246,13 +243,19 @@ def _render_evaluation_tab(provider: str, model: str, key_set: bool) -> None:
         s = report[key]
         with col:
             st.markdown(f"**{title}**")
-            st.write(f"Executed: `{s['executed']}/{s['total']}` (not run: `{s['not_run']}`)")
+            st.write(
+                f"Questions: `{s['executed_with_result']}` executed with a result / "
+                f"`{s['llm_errors']}` LLM errors / `{s['not_run']}` not run"
+            )
             st.write(f"Citation validity: `{s['citation_validity']*100:.1f}%` ({s['valid_citations']}/{s['total_citations']})")
             st.write(
                 f"Behavior strict / lenient: `{s['strict_accuracy']*100:.1f}%` / "
-                f"`{s['lenient_accuracy']*100:.1f}%`"
+                f"`{s['lenient_accuracy']*100:.1f}%` (LLM_ERROR counts as a miss)"
             )
-            st.write(f"Gold coverage: `{s['gold_coverage']*100:.1f}%` ({s['gold_hits']}/{s['gold_total']})")
+            st.write(
+                f"Gold sections: `{s['gold_coverage']*100:.1f}%` "
+                f"({s['gold_hits']}/{s['gold_total']} gold sections; LLM_ERROR counts as a miss)"
+            )
             ref_str = (
                 f"`{s['refusal_accuracy']*100:.1f}%` ({s['refuse_pass']}/{s['refuse_total']})"
                 if s["refusal_accuracy"] is not None

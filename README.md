@@ -4,7 +4,7 @@ A cited legal research assistant that answers plain-English questions over India
 Every claim is backed by an exact section citation (`[IT Act, Sec N]` / `[DPDP Act, Sec N]`) and verbatim quoted text validated against the source PDFs.
 If the provided Acts do not support an answer, the assistant refuses instead of guessing.
 
-**Status:** Complete through evaluation and delivery packaging (`66` fast / `68` full tests passing in the git repo; `65 passed, 1 skipped` fast / `67 passed, 1 skipped` full in the unzipped package; `SECURITY SCAN: PASS`; `9` saved demo answers included).
+**Status:** Complete through 40-question evaluation and `v1.0.1` delivery packaging (`69` fast / `71` full tests passing in the git repo; `68 passed, 1 skipped` fast / `70 passed, 1 skipped` full in the unzipped package; `SECURITY SCAN: PASS`; `9` saved demo answers included).
 
 ## Quick Start (No API Key — Demo Mode)
 
@@ -55,12 +55,12 @@ Tested on **Windows (PowerShell)** with **Python 3.12.0** (macOS/Linux commands 
 
 ## Running Tests
 
-Run the fast suite (skips slow PDF/model tests; in the git repo measured `11.78s` on first run and `10.97s` on second run for `66 passed, 2 deselected`; in the unzipped package measured `34.42s` on first run and `30.67s` on second run for `65 passed, 1 skipped, 2 deselected`, with `LLM_PROVIDER=mock`):
+Run the fast suite (skips slow PDF/model tests; in the git repo measured `14.10s` on first run and `16.34s` on second run for `69 passed, 2 deselected`; in the unzipped package `68 passed, 1 skipped, 2 deselected`, with `LLM_PROVIDER=mock`):
 ```powershell
 python -m pytest -q
 ```
 
-Run the full suite (includes `@pytest.mark.slow` PDF and embedding tests, after `build_index`; in the git repo measured `68 passed in 56.56s`; in the unzipped package measured `67 passed, 1 skipped in 50.53s`):
+Run the full suite (includes `@pytest.mark.slow` PDF and embedding tests, after `build_index`; in the git repo measured `71 passed in 61.32s`; in the unzipped package `70 passed, 1 skipped`):
 ```powershell
 python -m pytest -m "slow or not slow" -q
 ```
@@ -96,7 +96,7 @@ See [METRICS.md](METRICS.md) for exact definitions and code-state verification (
 | Behavior accuracy — lenient (`answer` / `caveat` / `refuse`) | 96.7% / 100.0% / 100.0% | Overall lenient: 98.7% (74/75) |
 | Behavior accuracy — strict (`answer` / `caveat` / `refuse`) | 96.7% / 91.7% / 100.0% | Overall strict: 96.0% (72/75); refusal on answerable: 3/54 |
 | Refusals (deterministic vs model) | 9 vs 15 | 9 deterministic (`HARD`), 15 model (`24` total) |
-| Gold coverage (`must_cite`, Run 1/2/3) | 81.2% / 84.4% / 81.2% | 26/32 / 27/32 / 26/32 |
+| Gold coverage (`must_cite`, Run 1/2/3) | 81.2% / 84.4% / 81.2% | 26/32 / 27/32 / 26/32 gold sections |
 | Gold coverage (`>=2/3` runs) | 81.2% | 26/32 gold sections |
 | Seed label agreement (`3/3`) | 92.0% | 23/25 questions |
 
