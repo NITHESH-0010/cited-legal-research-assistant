@@ -42,7 +42,7 @@ Edit `.env` (never commit `.env` or paste keys into tracked files):
 ```ini
 LLM_PROVIDER=gemini
 LLM_MODEL=gemini-3.5-flash-lite
-LLM_API_KEY=your_key_here
+LLM_API_KEY=
 ```
 Supported `LLM_PROVIDER` values: `mock`, `gemini`, `anthropic`, `openai`.
 
