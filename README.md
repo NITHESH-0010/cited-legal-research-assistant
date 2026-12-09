@@ -45,7 +45,7 @@ Tested on **Windows (PowerShell)** with **Python 3.12.0** (macOS/Linux commands 
    ```powershell
    python -m src.retrieval.build_index
    ```
-   The first index build requires an internet connection to download the `BAAI/bge-small-en-v1.5` embedding model (~130 MB) from Hugging Face; see [SKILL.md](SKILL.md) for measured clean-machine build time and cache size.
+   The first index build requires an internet connection to download the `BAAI/bge-small-en-v1.5` embedding model (`128.4 MB` Hugging Face cache; measured `82.41s` total / `61.44s` index build on a clean machine); see [SKILL.md](SKILL.md).
 
 3. **Run the UI or CLI:**
    ```powershell

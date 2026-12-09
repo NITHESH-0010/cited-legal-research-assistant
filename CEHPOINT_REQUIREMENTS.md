@@ -13,7 +13,7 @@ Quoted from Cehpoint's email of **1 December 2026**:
 
 | Requirement | Status |
 |---|---|
-| Installs from README on a clean machine | NOT DONE (pending Step 6 verification) |
+| Installs from README on a clean machine | DONE |
 | UI done | DONE |
 | README complete | DONE |
 | Daily reports sent | NOT DONE |

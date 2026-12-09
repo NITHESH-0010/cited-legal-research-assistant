@@ -32,7 +32,7 @@ streamlit run src/app/streamlit_app.py --server.headless true
 In the left sidebar, select any question under **Demo answers (saved, not live)** (e.g. `Q1 | seed 0 (VERIFIED)`).
 
 ## 4. Build the Search Index
-Required before running live queries or `tests/test_retrieval.py` slow checks (one-time; downloads `BAAI/bge-small-en-v1.5` on first run):
+Required before running live queries or `tests/test_retrieval.py` slow checks (one-time; downloads `BAAI/bge-small-en-v1.5`, `128.4 MB` HF cache; measured `82.41s` total / `61.44s` build on a clean machine):
 ```powershell
 python -m src.retrieval.build_index
 ```
@@ -57,9 +57,9 @@ python -m scripts.security_scan
 *(macOS/Linux, not tested on this OS: `LLM_PROVIDER=mock python -m pytest -q`)*
 
 ## 7. What a Correct Result Looks Like
-- **Fast `pytest -q`:** `65 passed, 2 deselected` (no failures, no `ModuleNotFoundError`).
-- **Full `pytest -m "slow or not slow" -q`:** `67 passed` (includes `@pytest.mark.slow` PDF and embedding checks).
-- **Security scan (`python -m scripts.security_scan`):** Ends with `SECURITY SCAN: PASS` and `findings: 0`.
+- **Fast `pytest -q`:** `65 passed, 2 deselected` in a git checkout (`64 passed, 1 skipped, 2 deselected` in an extracted zip without `data/cache/battery_results.json`; no failures, no `ModuleNotFoundError`).
+- **Full `pytest -m "slow or not slow" -q`:** `67 passed` in a git checkout (`66 passed, 1 skipped` in an extracted zip).
+- **Security scan (`python -m scripts.security_scan`):** Requires a `.git` repository; reports `0` worktree/cache findings.
 - **Streamlit UI:**
   - Persistent yellow **Disclaimer: Not legal advice** banner at the top of every screen.
   - Saved demo answers show a **SAVED RESULT, NOT LIVE** banner, status badge (`VERIFIED` green, `REFUSAL` orange), highlighted verbatim quotes in **Source Sections**, `OMITTED` red warning on omitted provisions (e.g. `Q5` / IT Act Sec 66A), Schedule tables for `DPDP Act, Schedule`, and collapsed **Retrieved but not cited by the answer (not verified)** sections below.

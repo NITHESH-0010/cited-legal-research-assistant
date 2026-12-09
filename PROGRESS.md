@@ -2,7 +2,7 @@
 
 ## CURRENT STATE (read this first)
 - **Status:** Day 5 Complete (Metrics, Delivery Packaging & Clean-Machine Verification), zero live LLM calls
-- **Last commit:** `eb1cd48` (Day 5: Run G metrics corrections and MRR reconciliation)
+- **Last commit:** `6380682` (Day 5: final delivery docs, pinned requirements, and SKILL.md)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
@@ -92,6 +92,7 @@
 | 2026-12-08 13:20 IST | Day 5 Run F: copied Run J battery to data/eval/battery_results_run_j.json & tracked data/eval/ in .gitignore, added scripts/metrics.py & METRICS.md (zero LLM calls), removed 10 undefined stub.search lambdas in test_llm_and_validator.py, added tests/test_metrics.py (65/65 fast pytest in 35.11s), updated README.md & PROGRESS.md | .gitignore, data/eval/battery_results_run_j.json, scripts/metrics.py, METRICS.md, tests/test_metrics.py, tests/test_llm_and_validator.py, README.md, PROGRESS.md | Done |
 | 2026-12-08 13:28 IST | Day 5 Run G: reconciled paraphrase MRR (0.4944 bucketed 1/3/5 vs 0.5167 true rank), added strict behavior accuracy (96.0%, 3/54 refusal on answerable), first-attempt validity (88.2%, 45/51) & retry rate (11.8%), deterministic vs model refusal split (9 vs 15), 49dae4d code-state note (no changes), warm/cold pytest timings (7.42s/7.76s warm, 35.11s first run), updated METRICS.md, tests/test_metrics.py, README.md & PROGRESS.md | scripts/metrics.py, METRICS.md, tests/test_metrics.py, README.md, PROGRESS.md | Done |
 | 2026-12-09 11:45 IST | Day 5 final delivery (Steps 1-5): pinned requirements.txt in fresh temp venv (65 passed in 14.65s), rewrote README.md as product README, created SKILL.md & DAY5_REPORT.md, updated PROGRESS.md (CURRENT STATE, Metrics, checklist) & CEHPOINT_REQUIREMENTS.md | requirements.txt, README.md, SKILL.md, DAY5_REPORT.md, CEHPOINT_REQUIREMENTS.md, PROGRESS.md | Done |
+| 2026-12-09 11:57 IST | Day 5 Step 6 clean-machine verification: built zip via git archive (1,180,890 bytes), verified 0 secrets/forbidden dirs, ran full clean-machine test (pip install 588.78s, build_index 82.41s / 128.4 MB HF cache, fast pytest 64 passed/1 skipped in 11.67s, full pytest 66 passed/1 skipped in 55.63s, headless streamlit OK), marked clean-machine install DONE in CEHPOINT_REQUIREMENTS.md, updated README/SKILL/DAY5_REPORT/PROGRESS | README.md, SKILL.md, CEHPOINT_REQUIREMENTS.md, DAY5_REPORT.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
