@@ -423,30 +423,38 @@
       "DPDP Act, Sec 3"
     ],
     "source": "new15",
-    "result_label": "deterministic (HARD, 0 LLM calls), 2026-12-09",
+    "result_label": "live 2026-12-09, gemini-3.5-flash-lite",
     "seed": 0,
-    "label": "LLM_ERROR",
-    "answerable": false,
+    "label": "VERIFIED",
+    "answerable": true,
     "tier": "SOFT",
-    "answer": "LLM call failed; showing retrieved sections below. (LLM call failed (gemini/gemini-<code/num>-flash-lite): ServerError: <code/num> UNAVAILABLE. {'error': {'code': <code/num>, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}})",
-    "citations": [],
-    "limitations": "LLM call failed (gemini/gemini-<code/num>-flash-lite): ServerError: <code/num> UNAVAILABLE. {'error': {'code': <code/num>, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
-    "warnings": [],
-    "retrieved_ids": [
-      "[DPDP Act, Sec 16]",
-      "[DPDP Act, Sec 3]",
-      "[DPDP Act, Sec 17]",
-      "[DPDP Act, Sec 7]",
-      "[DPDP Act, Sec 44]",
-      "[DPDP Act, Sec 18]",
-      "[DPDP Act, Sec 2]",
-      "[DPDP Act, Sec 1]",
-      "[DPDP Act, Sec 41]",
-      "[DPDP Act, Sec 5]",
-      "[DPDP Act, Sec 8]"
+    "answer": "The Digital Personal Data Protection Act, 2023 applies to the processing of digital personal data outside the territory of India if such processing is in connection with any activity related to offering of goods or services to Data Principals within the territory of India [DPDP Act, Sec 3].",
+    "citations": [
+      {
+        "act": "Digital Personal Data Protection Act, 2023",
+        "section": "3",
+        "quote": "also apply to processing of digital personal data outside the territory of India, if such processing is in connection with any activity related to offering of goods or services to Data Principals within the territory of India",
+        "valid": true
+      }
     ],
+    "limitations": "The provided text does not state specific commencement dates for the provisions of the Act.",
+    "warnings": [],
+    "retrieved_ids": [],
     "retries": 0,
-    "seconds": 6.27
+    "seconds": 8.84,
+    "attempt_history_note": "attempt 1: LLM_ERROR LLM call failed (gemini/gemini-<code/num>-flash-lite): ServerError: <code/num> UNAVAILABLE. {'error': {'code': <code/num>, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}, attempt 2: VERIFIED",
+    "first_attempt_error": "LLM call failed (gemini/gemini-<code/num>-flash-lite): ServerError: <code/num> UNAVAILABLE. {'error': {'code': <code/num>, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+    "attempts_summary": [
+      {
+        "attempt": 1,
+        "label": "LLM_ERROR",
+        "reason": "LLM call failed (gemini/gemini-<code/num>-flash-lite): ServerError: <code/num> UNAVAILABLE. {'error': {'code': <code/num>, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+      },
+      {
+        "attempt": 2,
+        "label": "VERIFIED"
+      }
+    ]
   },
   {
     "id": "N10",

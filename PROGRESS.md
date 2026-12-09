@@ -1,8 +1,8 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 5 Complete (`v1.0.1`: 40-question eval complete, wording fixes, zip verified)
-- **Last verified code commit:** `810876e` (prior `v1.0.0` commit; `v1.0.1` completes `N8`–`N15` & fixes eval wording)
+- **Status:** Day 5 Complete (`v1.0.2`: Status `num_units` fix, `N9` retry `VERIFIED`, minimal toolbar, zip verified)
+- **Last verified code commit:** `33430e9` (prior `v1.0.1` commit; `v1.0.2` fixes Status `num_units`, retries `N9`, adds `.streamlit/config.toml`)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
@@ -10,7 +10,7 @@
   - Day 4 (Runs A–E): Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`), saved demo (`data/demo/demo_results.json`), `AppTest` + launch tests -> `DAY4_REPORT.md`
   - Day 5: `METRICS.md`, `scripts/metrics.py`, pinned `requirements.txt`, `README.md`, `SKILL.md`, `DAY5_REPORT.md`, zip delivery
 - **Key numbers:**
-  - Tests (`LLM_PROVIDER=mock`): repo `69 passed, 2 deselected` (`14.10s`/`16.34s`) & `71 passed in 61.32s` (full); `SECURITY SCAN: PASS`
+  - Tests (`LLM_PROVIDER=mock`): repo `70 passed, 2 deselected` (`22.54s`/`24.50s`); `SECURITY SCAN: PASS`
   - Metrics (`METRICS.md`, 75 saved runs): citation validity `100.0%` (`88.2%` first-attempt), strict behavior `96.0%` (`72/75`), gold `>=2/3` `81.2%` (`26/32`)
   - Retrieval: section-title `hit@5=100.0%, MRR=1.0000`; paraphrase `hit@5=91.7%, recall@5=48.5%, MRR=0.4944/0.5167`
 - **Public interfaces:**
@@ -97,6 +97,7 @@
 | 2026-12-09 12:30 IST | Day 5 docs-only count fix: measured fast (x2) & full pytest in clean_test_2 (65 passed/1 skipped in 34.42s/30.67s; 67 passed/1 skipped in 50.53s) and repo (66 passed in 11.78s/10.97s; 68 passed in 56.56s), synced counts across README.md, SKILL.md, DAY5_REPORT.md & PROGRESS.md, rebuilt & verified zip | README.md, SKILL.md, DAY5_REPORT.md, PROGRESS.md | Done |
 | 2026-12-09 13:35 IST | Day 5 v1.0.0 hand-in: created tests/eval_questions_40.json (25 dev + 15 new), ran N1-N8 live seed 0 (N1-N7 VERIFIED, stopped on 429 at N8; N9-N15 NOT RUN) into eval_results_new15.json & eval_results_40.json, added scripts/eval_report.py, Evaluation tab + sidebar Status + logs/app.log in streamlit_app.py/ui_helpers.py, VERSION (1.0.0), CHANGELOG.md, updated README/SKILL/DAY5_REPORT/PROGRESS & tagged v1.0.0 | .gitignore, VERSION, CHANGELOG.md, tests/eval_questions_40.json, tests/test_eval_questions.py, data/eval/eval_results_new15.json, data/eval/eval_results_40.json, scripts/eval_report.py, src/app/ui_helpers.py, src/app/streamlit_app.py, README.md, SKILL.md, DAY5_REPORT.md, PROGRESS.md | Done |
 | 2026-12-09 13:42 IST | Day 5 v1.0.1: resumed N8-N15 (14 executed with a result / 1 LLM_ERROR on N9 / 0 not run; N14-N15 deterministic HARD with 0 LLM calls), rebuilt eval_results_40.json (39/1/0, 100% cits, 95.0% behavior, 35/43 gold sections, 11/11 refusal), fixed wording in eval_report/UI/docs, bumped VERSION to 1.0.1 & CHANGELOG, verified repo (69/71) & clean_test_v101 zip | VERSION, CHANGELOG.md, data/eval/eval_results_new15.json, data/eval/eval_results_40.json, scripts/eval_report.py, src/app/streamlit_app.py, README.md, SKILL.md, DAY5_REPORT.md, PROGRESS.md | Done |
+| 2026-12-09 13:58 IST | Day 5 v1.0.2: fixed get_app_status num_units lookup (246 units) + unit test, diagnosed N9 prior 503 UNAVAILABLE & ran single live retry (VERIFIED, both attempts recorded), rebuilt eval_results_40.json (40/0/0, 100% cits 69/69, 97.5% behavior 39/40, 83.7% gold 36/43; new15 15/15, 90.9% gold 10/11), added .streamlit/config.toml, bumped VERSION to 1.0.2 & CHANGELOG, updated docs | .streamlit/config.toml, VERSION, CHANGELOG.md, src/app/ui_helpers.py, tests/test_eval_questions.py, data/eval/eval_results_new15.json, data/eval/eval_results_40.json, README.md, SKILL.md, DAY5_REPORT.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |

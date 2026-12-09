@@ -2,6 +2,11 @@
 
 All notable milestones for **Cited Legal Research Assistant (IT Act 2000 + DPDP Act 2023)**.
 
+## [v1.0.2] — Day 5 (Status Unit-Count Fix, N9 Retry & Minimal Toolbar)
+- Fixed `get_app_status()` in `src/app/ui_helpers.py` to read `num_units` (with `unit_count` fallback) from `data/index/manifest.json` so the sidebar **Status** panel displays `246` units instead of `0`; added unit test in `tests/test_eval_questions.py`.
+- Retried `N9` once (`seed=0`, `max_retries=0`, `gemini/gemini-3.5-flash-lite`) after its prior transient `503 UNAVAILABLE` `LLM_ERROR`, recording both attempts (`attempt 1: LLM_ERROR ..., attempt 2: VERIFIED`) and rebuilding `data/eval/eval_results_40.json` (`40` executed with a result / `0` `LLM_ERROR` / `0` not run; citation validity `100.0%` `69/69`; strict/lenient behavior `97.5%` `39/40`; `36/43` gold sections `83.7%`; refusal accuracy `100.0%` `11/11`; `new15` `15/15` `100.0%` `28/28` citations, `100.0%` `15/15` behavior, `90.9%` `10/11` gold sections).
+- Added `.streamlit/config.toml` (`[client] toolbarMode = "minimal"`) to hide the Deploy button.
+
 ## [v1.0.1] — Day 5 (Completed 40-Question Evaluation & Wording Fixes)
 - Resumed and completed `N8`–`N15` (`new15` = `14` executed with a result / `1` `LLM_ERROR` (`N9`) / `0` not run; deterministic `HARD` refusals `N14`, `N15` ran with `0` LLM calls); rebuilt `data/eval/eval_results_40.json` (`39` executed with a result / `1` `LLM_ERROR` / `0` not run; citation validity `100.0%` `68/68`; strict/lenient behavior `95.0%` `38/40`; `35/43` gold sections `81.4%`; refusal accuracy `100.0%` `11/11`).
 - Fixed wording in `scripts/eval_report.py`, Streamlit **Evaluation** tab, `README.md`, `SKILL.md`, and `DAY5_REPORT.md` (`gold sections` with counts, `LLM_ERROR counts as a miss`, `executed with a result / LLM errors / not run`, and `PARTIAL` banner naming `NOT RUN` ids when any exist).

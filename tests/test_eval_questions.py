@@ -101,3 +101,19 @@ def test_get_app_status_and_log_question_event(tmp_path: Path, monkeypatch) -> N
     assert fake_key not in text
     assert "tier=OK | label=VERIFIED | retries=0 | latency=1.25s" in text
     assert len(text.splitlines()) == 1
+
+
+def test_get_app_status_reads_real_index_metadata(tmp_path: Path) -> None:
+    from src.app.ui_helpers import get_app_status
+
+    manifest_file = tmp_path / "manifest.json"
+    manifest_file.write_text('{"num_sections": 174, "num_units": 246}', encoding="utf-8")
+    st_tmp = get_app_status(provider="mock", model="mock", manifest_path=manifest_file)
+    assert st_tmp["section_count"] == 174
+    assert st_tmp["unit_count"] == 246
+
+    real_manifest = Path("data/index/manifest.json")
+    if real_manifest.exists():
+        st_real = get_app_status(provider="mock", model="mock")
+        assert st_real["section_count"] == 174
+        assert st_real["unit_count"] == 246

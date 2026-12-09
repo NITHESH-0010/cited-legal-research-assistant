@@ -320,7 +320,8 @@ def get_app_status(
     mp = Path(manifest_path)
     if mp.exists():
         try:
-            unit_count = int(json.loads(mp.read_text(encoding="utf-8")).get("unit_count", 0))
+            manifest = json.loads(mp.read_text(encoding="utf-8"))
+            unit_count = int(manifest.get("num_units", manifest.get("unit_count", 0)))
         except Exception:
             unit_count = 0
 
