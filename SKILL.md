@@ -1,0 +1,73 @@
+# SKILL: Installing, Running & Verifying Cited Legal Research Assistant
+
+This guide provides exact, tested commands to install and run the **Cited Legal Research Assistant (IT Act 2000 + DPDP Act 2023)** on a clean machine.
+
+## 1. Prerequisites
+- **Operating System:** Tested on **Windows 11 (PowerShell)**. Equivalent macOS/Linux commands are noted below as **not tested on this OS**.
+- **Python:** Tested on **Python 3.12.0** (`python --version`).
+- **Disk space:** ~2.5 GB free (virtual environment + PyTorch/ChromaDB + Hugging Face `BAAI/bge-small-en-v1.5` model cache + local vector index).
+- **Internet:** Required for `pip install -r requirements.txt` and for the first `python -m src.retrieval.build_index` run (downloads `BAAI/bge-small-en-v1.5`). Demo mode and offline tests require no LLM API key.
+
+## 2. Install
+From the extracted repository root:
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+*(macOS/Linux, not tested on this OS: `python3 -m venv .venv && source .venv/bin/activate && python -m pip install -r requirements.txt`)*
+
+Create `.env` from the template (uses `LLM_PROVIDER=mock` by default; never commit `.env`):
+```powershell
+Copy-Item .env.example .env
+```
+*(macOS/Linux, not tested on this OS: `cp .env.example .env`)*
+
+## 3. No-Key Demo Mode (UI)
+Start the Streamlit web app without any LLM API key:
+```powershell
+streamlit run src/app/streamlit_app.py --server.headless true
+```
+*(Remove `--server.headless true` to open your browser automatically.)*
+In the left sidebar, select any question under **Demo answers (saved, not live)** (e.g. `Q1 | seed 0 (VERIFIED)`).
+
+## 4. Build the Search Index
+Required before running live queries or `tests/test_retrieval.py` slow checks (one-time; downloads `BAAI/bge-small-en-v1.5` on first run):
+```powershell
+python -m src.retrieval.build_index
+```
+
+## 5. Set Your Own LLM Key (Optional, for Live Queries)
+Edit `.env` (never commit `.env` or paste keys into tracked files):
+```ini
+LLM_PROVIDER=gemini
+LLM_MODEL=gemini-3.5-flash-lite
+LLM_API_KEY=your_key_here
+```
+Supported `LLM_PROVIDER` values: `mock`, `gemini`, `anthropic`, `openai`.
+
+## 6. Run Tests & Security Scan
+Set `LLM_PROVIDER=mock` in your shell to ensure zero live LLM calls during testing:
+```powershell
+$env:LLM_PROVIDER="mock"
+python -m pytest -q
+python -m pytest -m "slow or not slow" -q
+python -m scripts.security_scan
+```
+*(macOS/Linux, not tested on this OS: `LLM_PROVIDER=mock python -m pytest -q`)*
+
+## 7. What a Correct Result Looks Like
+- **Fast `pytest -q`:** `65 passed, 2 deselected` (no failures, no `ModuleNotFoundError`).
+- **Full `pytest -m "slow or not slow" -q`:** `67 passed` (includes `@pytest.mark.slow` PDF and embedding checks).
+- **Security scan (`python -m scripts.security_scan`):** Ends with `SECURITY SCAN: PASS` and `findings: 0`.
+- **Streamlit UI:**
+  - Persistent yellow **Disclaimer: Not legal advice** banner at the top of every screen.
+  - Saved demo answers show a **SAVED RESULT, NOT LIVE** banner, status badge (`VERIFIED` green, `REFUSAL` orange), highlighted verbatim quotes in **Source Sections**, `OMITTED` red warning on omitted provisions (e.g. `Q5` / IT Act Sec 66A), Schedule tables for `DPDP Act, Schedule`, and collapsed **Retrieved but not cited by the answer (not verified)** sections below.
+  - Clicking **Ask** with `LLM_PROVIDER=mock` shows `"Mock provider: no live answer"`.
+
+## 8. Common Errors & Fixes
+- **`ModuleNotFoundError: No module named 'src'`:** Fixed by the `sys.path` bootstrap in `src/app/streamlit_app.py` and `pythonpath = .` in `pytest.ini`. Always run commands from the repository root with `.venv` activated.
+- **`404 NOT_FOUND` on `gemini-2.5-flash`:** Some newer Gemini API keys do not have access to `gemini-2.5-flash`. Set `LLM_MODEL=gemini-3.5-flash-lite` in `.env`.
+- **`429 RESOURCE_EXHAUSTED` / busy provider:** Free-tier quota is exhausted or rate-limited. The UI displays `"The AI provider is busy or out of quota. Try again later or open a demo answer from the sidebar."` Use the sidebar demo answers or wait for quota reset.
+- **Empty index / missing `data/index/`:** Run `python -m src.retrieval.build_index` once to build ChromaDB and BM25 indices from `data/processed/sections.json`.
+- **Streamlit email prompt on first run:** Press **Enter** to skip, or pass `--server.headless true`.

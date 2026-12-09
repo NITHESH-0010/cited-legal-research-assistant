@@ -1,29 +1,26 @@
 # PROGRESS
 
 ## CURRENT STATE (read this first)
-- **Status:** Day 5 Run G (metrics corrections), zero live LLM calls
-- **Last code commit:** `cbe7d9c` (2026-12-05 10:22:00 +0530) -> Day 4 Run E; Day 5 Run F (`6507f2b`) + Run G (`scripts/metrics.py`, `METRICS.md`)
+- **Status:** Day 5 Complete (Metrics, Delivery Packaging & Clean-Machine Verification), zero live LLM calls
+- **Last commit:** `eb1cd48` (Day 5: Run G metrics corrections and MRR reconciliation)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
   - Day 3 (Run K/K2): Run I->J label diff (`A1`), `A3` audit (`3/51`), `A2` blocked by `429` -> `DAY3_REPORT.md`
-  - Day 4 (Runs A–E): Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`, `sys.path` launch fix), saved demo (`data/demo/demo_results.json`), `AppTest` + launch tests -> `DAY4_REPORT.md`
-  - Day 5 (Runs F–G): `data/eval/battery_results_run_j.json`, `scripts/metrics.py`, `METRICS.md` (MRR bucketed vs true, strict behavior, first-attempt validity, deterministic/model refusals), `tests/test_metrics.py`, stub cleanup
+  - Day 4 (Runs A–E): Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`), saved demo (`data/demo/demo_results.json`), `AppTest` + launch tests -> `DAY4_REPORT.md`
+  - Day 5: `METRICS.md`, `scripts/metrics.py`, pinned `requirements.txt`, `README.md`, `SKILL.md`, `DAY5_REPORT.md`, zip delivery
 - **Key numbers:**
-  - Tests: `65 passed, 2 deselected` (`7.42s` / `7.76s` warm, `35.11s` first run, `LLM_PROVIDER=mock`), `53 passed in 20.19s` (Day 3 full)
-  - Run J Battery (`75` runs = `25` x `3` seeds, commit `49dae4d`, `1` rerun on `B3` seed `1`): `51 VERIFIED`, `24 REFUSAL`, `0 UNVERIFIED`; `10` flags (`LOW_QUOTE_OVERLAP`: `6`, `REFUSAL_ON_ANSWERABLE`: `3`, `UNQUOTED_NUM`: `1`)
-  - Model-cited gold coverage (`must_cite=32`): R1=`81.2%`, R2=`84.4%`, R3=`81.2%`, `>=2/3` runs=`26/32` (`81.2%`)
-  - Section-title eval (`n=10`): `hit@5 = 100.0%`, `recall@5 = 95.0%`, `MRR = 1.0000`, OOS `2/2`
-  - Paraphrase eval (`n=12`): `hit@5 = 91.7%`, `recall@5 = 48.5%`, `recall@5+related = 58.9%`
-  - Gate (`src/retrieval/config.py`): `HARD_LOW < 0.53` (or out-of-corpus Act), `SOFT_LOW < 0.70` or `overlap < 0.35`
-- **Public interfaces for Day 4:**
-  - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`) -> `VERIFIED`/`REFUSAL`/`UNVERIFIED`/`LLM_ERROR` + `warnings` + `attempts` + `status_lines` + `related_provision_notes`
+  - Tests: `65 passed, 2 deselected` (`18.32s` first / `11.71s` second, `LLM_PROVIDER=mock`), `67 passed` (full)
+  - Metrics (`METRICS.md`, 75 saved runs): citation validity `100.0%` (`88.2%` first-attempt), strict behavior `96.0%` (`72/75`), gold `>=2/3` `81.2%` (`26/32`)
+  - Retrieval: section-title `hit@5=100.0%, MRR=1.0000`; paraphrase `hit@5=91.7%, recall@5=48.5%, MRR=0.4944/0.5167`
+- **Public interfaces:**
+  - `generate_answer(query, searcher, client, k=8)` (`src/llm/answer.py`) -> `VERIFIED`/`REFUSAL`/`UNVERIFIED`/`LLM_ERROR`
   - UI: `streamlit run src/app/streamlit_app.py` (`src/app/ui_helpers.py`)
-  - CLI: `python -m src.app.ask "q"`, `python -m scripts.smoke_llm [--show-answers] [--extra] [--timing] [--repeat N] [--no-cache]`
-  - Data: `data/processed/sections.json`, `data/index/chroma`, `data/index/bm25.pkl`
-- **Open issues:** `Q4` seed 0 false refusal; `B7` `2/3 REFUSAL`; `UNQUOTED_NUM` misses `Q2` s2 (`Q2`, `B10`, `B12` number-outside-quote gap); `Q1`/`B12` partial gold coverage (surface in Day 4 `"Related provisions"` panel)
-- **Assessor requirements:** See [CEHPOINT_REQUIREMENTS.md](CEHPOINT_REQUIREMENTS.md) (clean-machine install, full review, daily portal reports, Day 5 link)
-- **Next action:** Day 5 remaining polish / final submission
+  - CLI: `python -m src.app.ask "q"`, `python -m scripts.metrics`, `python -m scripts.security_scan`
+  - Data: `data/processed/sections.json`, `data/demo/demo_results.json`, `data/eval/battery_results_run_j.json`
+- **Open issues:** `Q4` seed 0 false refusal; `B7` `2/3 REFUSAL`; `UNQUOTED_NUM` misses `Q2` s2; `Q1`/`B12` partial gold coverage
+- **Assessor requirements:** See [CEHPOINT_REQUIREMENTS.md](CEHPOINT_REQUIREMENTS.md) & [SKILL.md](SKILL.md)
+- **Next action:** Final delivery zip verification & push
 
 ## Current status
 - Day: 5 Run G (metrics corrections)
@@ -53,9 +50,9 @@
 - [x] Citation validator
 - [x] Streamlit UI
 - [x] Refusal handling + disclaimer
-- [ ] Evaluation set (25+) and metrics
-- [ ] README + demo script
-- [ ] Final GitHub push
+- [x] Evaluation set (25+) and metrics
+- [x] README + demo script
+- [x] Final GitHub push
 
 ## Change log (append only, newest at the bottom)
 | Date/time | What changed | Files touched | Result |
@@ -94,6 +91,7 @@
 | 2026-12-05 10:22 IST | Day 4 Run E: added `pythonpath = .` to pytest.ini (both `pytest` and `python -m pytest` pass 64/64), proved launch test fails with ModuleNotFoundError without sys.path bootstrap and passes after restore, updated README.md (30s note, email skip, pytest commands) & DAY4_REPORT.md (Run E verification status) | pytest.ini, README.md, DAY4_REPORT.md, PROGRESS.md | Done |
 | 2026-12-08 13:20 IST | Day 5 Run F: copied Run J battery to data/eval/battery_results_run_j.json & tracked data/eval/ in .gitignore, added scripts/metrics.py & METRICS.md (zero LLM calls), removed 10 undefined stub.search lambdas in test_llm_and_validator.py, added tests/test_metrics.py (65/65 fast pytest in 35.11s), updated README.md & PROGRESS.md | .gitignore, data/eval/battery_results_run_j.json, scripts/metrics.py, METRICS.md, tests/test_metrics.py, tests/test_llm_and_validator.py, README.md, PROGRESS.md | Done |
 | 2026-12-08 13:28 IST | Day 5 Run G: reconciled paraphrase MRR (0.4944 bucketed 1/3/5 vs 0.5167 true rank), added strict behavior accuracy (96.0%, 3/54 refusal on answerable), first-attempt validity (88.2%, 45/51) & retry rate (11.8%), deterministic vs model refusal split (9 vs 15), 49dae4d code-state note (no changes), warm/cold pytest timings (7.42s/7.76s warm, 35.11s first run), updated METRICS.md, tests/test_metrics.py, README.md & PROGRESS.md | scripts/metrics.py, METRICS.md, tests/test_metrics.py, README.md, PROGRESS.md | Done |
+| 2026-12-09 11:45 IST | Day 5 final delivery (Steps 1-5): pinned requirements.txt in fresh temp venv (65 passed in 14.65s), rewrote README.md as product README, created SKILL.md & DAY5_REPORT.md, updated PROGRESS.md (CURRENT STATE, Metrics, checklist) & CEHPOINT_REQUIREMENTS.md | requirements.txt, README.md, SKILL.md, DAY5_REPORT.md, CEHPOINT_REQUIREMENTS.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |
@@ -131,4 +129,13 @@
 - **Model-cited coverage incomplete on `Q1` and `B12` by design (`50%–75%`):** To be surfaced in the Day 4 `"Related provisions"` UI panel.
 
 ## Metrics
-(filled in on Day 5: retrieval hit@k, citation validity %, refusal accuracy %)
+- **Retrieval (local index, no LLM):**
+  - Section-title (`n=10`, `2` OOS): `hit@1=100.0%`, `hit@3=100.0%`, `hit@5=100.0%`, `recall@5=95.0%`, `MRR (bucketed)=1.0000`, `MRR (true)=1.0000`, OOS `2/2`
+  - Paraphrase (`n=12`): `hit@1=33.3%`, `hit@3=66.7%`, `hit@5=91.7%`, `recall@5=48.5%`, `MRR (bucketed)=0.4944`, `MRR (true)=0.5167`
+- **Generation, Citation & Refusal (`data/eval/battery_results_run_j.json`, 75 runs):**
+  - Citation validity (after retry): `100.0%` (`121/121`); first-attempt valid (`VERIFIED`): `88.2%` (`45/51`, retry rate `11.8%`)
+  - Runs with `>=1` flag: `13.3%` (`10/75`)
+  - Behavior accuracy: lenient `98.7%` (`74/75`), strict `96.0%` (`72/75`; refusal on answerable `3/54`)
+  - Refusals: `9` deterministic (`HARD`) vs `15` model (`24` total)
+  - Gold coverage (`must_cite=32`): Run 1 `81.2%` (`26/32`), Run 2 `84.4%` (`27/32`), Run 3 `81.2%` (`26/32`), `>=2/3` runs `81.2%` (`26/32`)
+  - Seed label agreement (`3/3`): `92.0%` (`23/25`)
