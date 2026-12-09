@@ -18,8 +18,9 @@ from dotenv import load_dotenv
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("google_aiza", re.compile(r"AIza[0-9A-Za-z_-]{35}")),
     ("sk_prefix", re.compile(r"\bsk-(?:proj-|ant-)?[0-9A-Za-z_-]{20,}")),
-    ("nonempty_llm_api_key", re.compile(r"LLM_API_KEY[ \t]*=[ \t]*[^\s#]+")),
 ]
+_LLM_API_KEY_ASSIGN_RE = re.compile(r"LLM_API_KEY[ \t]*=[ \t]*([^\s#]+)")
+ALLOWED_LLM_API_KEY_PLACEHOLDERS: set[str] = {"", "your_key_here"}
 
 
 def _run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -38,6 +39,11 @@ def _scan_text(text: str, env_key: str) -> list[str]:
     for name, pat in SECRET_PATTERNS:
         if pat.search(text):
             hits.append(name)
+    for m in _LLM_API_KEY_ASSIGN_RE.finditer(text):
+        val = m.group(1).strip().strip("\"'`.,;)")
+        if val not in ALLOWED_LLM_API_KEY_PLACEHOLDERS:
+            hits.append("nonempty_llm_api_key")
+            break
     if env_key and env_key in text:
         hits.append("env_llm_api_key_value")
     return hits

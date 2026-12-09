@@ -23,9 +23,9 @@ Source: `data/eval/battery_results_run_j.json` (`25` questions x `3` seeds = `75
 
 ## 3. What Was Verified
 - Pinned all `10` direct dependencies in `requirements.txt` inside a fresh temporary venv outside the repo (`65 passed, 2 deselected in 14.65s`).
-- Removed `10` unused `stub.search` lambdas with undefined `s43a`/`s8` in `tests/test_llm_and_validator.py`; added `tests/test_metrics.py`.
-- Two consecutive `python -m pytest -q` runs (`LLM_PROVIDER=mock`): `65 passed, 2 deselected in 18.32s` (first) and `11.71s` (second).
-- Clean-machine zip delivery test (`git archive` -> fresh directory, fresh `.venv`, fresh `HF_HOME`, `LLM_PROVIDER=mock`): `pip install` (`588.78s`), `build_index` (`82.41s` total / `61.44s` build, `128.4 MB` HF cache), fast `pytest` (`64 passed, 1 skipped, 2 deselected in 11.67s`), full `pytest -m "slow or not slow"` (`66 passed, 1 skipped in 55.63s`), and headless `streamlit run` (`Local URL: http://localhost:8598`).
+- Removed `10` unused `stub.search` lambdas with undefined `s43a`/`s8` in `tests/test_llm_and_validator.py`; added `tests/test_metrics.py` and `tests/test_security_scan.py`.
+- Security scan fix: an earlier `python -m scripts.security_scan` run reported `FAIL` because commits `2d26d4a031a69c37f604529e44b1ff115746e57b` and `638068293f34c5a2e0c3b02689c49c4e83c625f6` contained the documented placeholder `LLM_API_KEY=your_key_here` in git history (`SKILL.md`). Added an allowlist in `scripts/security_scan.py` for `""` and `"your_key_here"` (keeping `google_aiza`, `sk_prefix`, and exact `env_llm_api_key_value` active) plus `tests/test_security_scan.py`; `python -m scripts.security_scan` now returns `SECURITY SCAN: PASS` (`0` findings across tracked files, cache, and git history).
+- Clean-machine zip delivery test (fresh folder + fresh venv + fresh HF cache on the developer's own Windows PC, Python 3.12.0, mock provider; not a different computer): `pip install` (`588.78s`), `build_index` (`82.41s` total / `61.44s` build, `128.4 MB` HF cache), fast `pytest` (`64 passed, 1 skipped, 2 deselected in 11.67s`), full `pytest -m "slow or not slow"` (`66 passed, 1 skipped in 55.63s`), and headless `streamlit run` (`Local URL: http://localhost:8598`).
 
 ## 4. What Was NOT Verified
 - **Live LLM through the Streamlit UI:** Zero live LLM calls were made on Day 4–5 (Gemini free-tier quota exhausted in Day 3 Run K/K2; live `Ask` path tested only with `AppTest` stubs).

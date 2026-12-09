@@ -2,7 +2,7 @@
 
 ## CURRENT STATE (read this first)
 - **Status:** Day 5 Complete (Metrics, Delivery Packaging & Clean-Machine Verification), zero live LLM calls
-- **Last commit:** `6380682` (Day 5: final delivery docs, pinned requirements, and SKILL.md)
+- **Last commit:** `e75e635` (base for Day 5 security-scan allowlist, doc fixes & zip re-verification)
 - **Done:**
   - Day 1: PDF ingestion (`174` chunks: IT `125+4`, DPDP `44+1`) -> `DAY1_REPORT.md`
   - Day 2: ChromaDB (`BAAI/bge-small-en-v1.5`, `246` units) + BM25 + RRF + `get_context` -> `DAY2_REPORT.md`
@@ -10,7 +10,7 @@
   - Day 4 (Runs A–E): Streamlit UI (`src/app/streamlit_app.py`, `src/app/ui_helpers.py`), saved demo (`data/demo/demo_results.json`), `AppTest` + launch tests -> `DAY4_REPORT.md`
   - Day 5: `METRICS.md`, `scripts/metrics.py`, pinned `requirements.txt`, `README.md`, `SKILL.md`, `DAY5_REPORT.md`, zip delivery
 - **Key numbers:**
-  - Tests: `65 passed, 2 deselected` (`18.32s` first / `11.71s` second, `LLM_PROVIDER=mock`), `67 passed` (full)
+  - Tests: `66 passed, 2 deselected` (git checkout fast) / `64 passed, 1 skipped, 2 deselected` (zip fast), `66 passed, 1 skipped` (zip full), `SECURITY SCAN: PASS`
   - Metrics (`METRICS.md`, 75 saved runs): citation validity `100.0%` (`88.2%` first-attempt), strict behavior `96.0%` (`72/75`), gold `>=2/3` `81.2%` (`26/32`)
   - Retrieval: section-title `hit@5=100.0%, MRR=1.0000`; paraphrase `hit@5=91.7%, recall@5=48.5%, MRR=0.4944/0.5167`
 - **Public interfaces:**
@@ -93,6 +93,7 @@
 | 2026-12-08 13:28 IST | Day 5 Run G: reconciled paraphrase MRR (0.4944 bucketed 1/3/5 vs 0.5167 true rank), added strict behavior accuracy (96.0%, 3/54 refusal on answerable), first-attempt validity (88.2%, 45/51) & retry rate (11.8%), deterministic vs model refusal split (9 vs 15), 49dae4d code-state note (no changes), warm/cold pytest timings (7.42s/7.76s warm, 35.11s first run), updated METRICS.md, tests/test_metrics.py, README.md & PROGRESS.md | scripts/metrics.py, METRICS.md, tests/test_metrics.py, README.md, PROGRESS.md | Done |
 | 2026-12-09 11:45 IST | Day 5 final delivery (Steps 1-5): pinned requirements.txt in fresh temp venv (65 passed in 14.65s), rewrote README.md as product README, created SKILL.md & DAY5_REPORT.md, updated PROGRESS.md (CURRENT STATE, Metrics, checklist) & CEHPOINT_REQUIREMENTS.md | requirements.txt, README.md, SKILL.md, DAY5_REPORT.md, CEHPOINT_REQUIREMENTS.md, PROGRESS.md | Done |
 | 2026-12-09 11:57 IST | Day 5 Step 6 clean-machine verification: built zip via git archive (1,180,890 bytes), verified 0 secrets/forbidden dirs, ran full clean-machine test (pip install 588.78s, build_index 82.41s / 128.4 MB HF cache, fast pytest 64 passed/1 skipped in 11.67s, full pytest 66 passed/1 skipped in 55.63s, headless streamlit OK), marked clean-machine install DONE in CEHPOINT_REQUIREMENTS.md, updated README/SKILL/DAY5_REPORT/PROGRESS | README.md, SKILL.md, CEHPOINT_REQUIREMENTS.md, DAY5_REPORT.md, PROGRESS.md | Done |
+| 2026-12-09 12:12 IST | Day 5 security-scan placeholder fix & zip re-verification: proved 6380682/2d26d4a hits were only LLM_API_KEY=your_key_here, added placeholder allowlist to scripts/security_scan.py + tests/test_security_scan.py (PASS), updated SKILL.md/DAY5_REPORT.md/CEHPOINT_REQUIREMENTS.md/PROGRESS.md, rebuilt & re-verified zip | scripts/security_scan.py, tests/test_security_scan.py, SKILL.md, DAY5_REPORT.md, CEHPOINT_REQUIREMENTS.md, PROGRESS.md | Done |
 
 ## Decisions
 | Date | Decision | Reason |

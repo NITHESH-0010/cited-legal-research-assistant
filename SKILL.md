@@ -9,7 +9,7 @@ This guide provides exact, tested commands to install and run the **Cited Legal 
 - **Internet:** Required for `pip install -r requirements.txt` and for the first `python -m src.retrieval.build_index` run (downloads `BAAI/bge-small-en-v1.5`). Demo mode and offline tests require no LLM API key.
 
 ## 2. Install
-From the extracted repository root:
+From the extracted repository root (~10 minutes for `pip install`, measured `588.78s`):
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -32,7 +32,7 @@ streamlit run src/app/streamlit_app.py --server.headless true
 In the left sidebar, select any question under **Demo answers (saved, not live)** (e.g. `Q1 | seed 0 (VERIFIED)`).
 
 ## 4. Build the Search Index
-Required before running live queries or `tests/test_retrieval.py` slow checks (one-time; downloads `BAAI/bge-small-en-v1.5`, `128.4 MB` HF cache; measured `82.41s` total / `61.44s` build on a clean machine):
+Required before running live queries or `tests/test_retrieval.py` slow checks (one-time; downloads `BAAI/bge-small-en-v1.5`, ~128 MB (`128.4 MB` HF cache); measured `82.41s` total / `61.44s` build on a fresh folder + fresh venv + fresh HF cache):
 ```powershell
 python -m src.retrieval.build_index
 ```
@@ -57,16 +57,16 @@ python -m scripts.security_scan
 *(macOS/Linux, not tested on this OS: `LLM_PROVIDER=mock python -m pytest -q`)*
 
 ## 7. What a Correct Result Looks Like
-- **Fast `pytest -q`:** `65 passed, 2 deselected` in a git checkout (`64 passed, 1 skipped, 2 deselected` in an extracted zip without `data/cache/battery_results.json`; no failures, no `ModuleNotFoundError`).
-- **Full `pytest -m "slow or not slow" -q`:** `67 passed` in a git checkout (`66 passed, 1 skipped` in an extracted zip).
-- **Security scan (`python -m scripts.security_scan`):** Requires a `.git` repository; reports `0` worktree/cache findings.
+- **Fast `pytest -q`:** `66 passed, 2 deselected` in a git checkout (`64 passed, 1 skipped, 2 deselected` in an extracted zip — 1 test skips in `tests/test_ui_helpers.py` because `data/cache/battery_results.json` is gitignored and not included in the zip; no failures, no `ModuleNotFoundError`).
+- **Full `pytest -m "slow or not slow" -q`:** `68 passed` in a git checkout (`66 passed, 1 skipped` in an extracted zip; same 1 skipped test).
+- **Security scan (`python -m scripts.security_scan`):** Requires a `.git` repository; prints `SECURITY SCAN: PASS` with `0` findings.
 - **Streamlit UI:**
   - Persistent yellow **Disclaimer: Not legal advice** banner at the top of every screen.
   - Saved demo answers show a **SAVED RESULT, NOT LIVE** banner, status badge (`VERIFIED` green, `REFUSAL` orange), highlighted verbatim quotes in **Source Sections**, `OMITTED` red warning on omitted provisions (e.g. `Q5` / IT Act Sec 66A), Schedule tables for `DPDP Act, Schedule`, and collapsed **Retrieved but not cited by the answer (not verified)** sections below.
   - Clicking **Ask** with `LLM_PROVIDER=mock` shows `"Mock provider: no live answer"`.
 
 ## 8. Common Errors & Fixes
-- **`ModuleNotFoundError: No module named 'src'`:** Fixed by the `sys.path` bootstrap in `src/app/streamlit_app.py` and `pythonpath = .` in `pytest.ini`. Always run commands from the repository root with `.venv` activated.
+- **`No module named 'chromadb'` / `No module named 'src'`:** The virtual environment is not activated, or you are not in the repo root — run the activate command first (`.\.venv\Scripts\Activate.ps1` on Windows) from the extracted repository root. (For `streamlit run src/app/streamlit_app.py`, `src/app/streamlit_app.py` also includes a `sys.path` bootstrap, and `pytest.ini` sets `pythonpath = .`.)
 - **`404 NOT_FOUND` on `gemini-2.5-flash`:** Some newer Gemini API keys do not have access to `gemini-2.5-flash`. Set `LLM_MODEL=gemini-3.5-flash-lite` in `.env`.
 - **`429 RESOURCE_EXHAUSTED` / busy provider:** Free-tier quota is exhausted or rate-limited. The UI displays `"The AI provider is busy or out of quota. Try again later or open a demo answer from the sidebar."` Use the sidebar demo answers or wait for quota reset.
 - **Empty index / missing `data/index/`:** Run `python -m src.retrieval.build_index` once to build ChromaDB and BM25 indices from `data/processed/sections.json`.

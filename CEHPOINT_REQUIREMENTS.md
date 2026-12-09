@@ -13,7 +13,7 @@ Quoted from Cehpoint's email of **1 December 2026**:
 
 | Requirement | Status |
 |---|---|
-| Installs from README on a clean machine | DONE |
+| Installs from README on a clean machine | DONE (fresh folder + fresh venv + fresh HF cache on the developer's own Windows PC, Python 3.12.0, mock provider; not a different computer) |
 | UI done | DONE |
 | README complete | DONE |
 | Daily reports sent | NOT DONE |
